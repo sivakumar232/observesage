@@ -5,45 +5,61 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ObservaSage — Root Cause Analysis</title>
 <style>
-  /* ─────────────────────────────────────────────────────────────
-     Monochrome design system. No colour, no decoration.
-     Hierarchy comes from weight, size, spacing and fill — not hue.
-     ───────────────────────────────────────────────────────────── */
+  /* ═══════════════════════════════════════════════════════════════
+     Monochrome. No hue anywhere — hierarchy comes from scale,
+     weight and space, not colour.
+     ═══════════════════════════════════════════════════════════════ */
   :root {
-    --ink:        #000000;
-    --paper:      #ffffff;
-    --surface:    #fafafa;
-    --surface-2:  #f4f4f4;
-    --line:       #e4e4e4;
-    --line-bold:  #000000;
-    --muted:      #717171;
-    --muted-2:    #a1a1a1;
+    --ink:       #000000;
+    --paper:     #ffffff;
+    --surface:   #fafafa;
+    --surface-2: #f4f4f4;
+    --line:      #e4e4e4;
+    --muted:     #767676;
+    --muted-2:   #a8a8a8;
+
+    /* Type scale — each step is a clear jump, not a nudge */
+    --fs-display: 26px;
+    --fs-h1:      20px;
+    --fs-h2:      15px;
+    --fs-body:    14px;
+    --fs-data:    13px;
+    --fs-small:   12px;
+    --fs-micro:   10px;
 
     --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 
-    --rail: 320px;
+    --rail: 300px;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
-
-  /* `hidden` must win over the display rules set on components below. */
   [hidden] { display: none !important; }
-
   html, body { height: 100%; }
 
   body {
     background: var(--paper);
     color: var(--ink);
     font-family: var(--sans);
-    font-size: 14px;
+    font-size: var(--fs-body);
     line-height: 1.55;
     display: flex;
     overflow: hidden;
     -webkit-font-smoothing: antialiased;
   }
 
-  /* ── Left rail ─────────────────────────────────────────────── */
+  /* Micro label — the smallest step, always uppercase mono */
+  .label {
+    font-family: var(--mono);
+    font-size: var(--fs-micro);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--muted);
+    display: block;
+  }
+
+  /* ── Rail ──────────────────────────────────────────────────── */
   .rail {
     width: var(--rail);
     flex: 0 0 var(--rail);
@@ -53,29 +69,30 @@
     min-height: 0;
   }
 
-  .rail-head { padding: 24px 20px 16px; border-bottom: 1px solid var(--line); }
+  .rail-head { padding: 26px 22px 18px; }
 
   .brand {
-    font-size: 17px;
+    font-size: var(--fs-h1);
     font-weight: 800;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
   }
-  .brand span { font-weight: 400; color: var(--muted); }
+  .brand em { font-style: normal; font-weight: 400; color: var(--muted); }
 
   .tagline {
-    margin-top: 6px;
-    font-size: 12px;
+    margin-top: 8px;
+    font-size: var(--fs-small);
     color: var(--muted);
-    line-height: 1.45;
+    line-height: 1.5;
   }
 
-  .search-wrap { padding: 14px 20px 10px; }
+  .search-wrap { padding: 0 22px 14px; }
 
   input[type="search"] {
     width: 100%;
     padding: 8px 10px;
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: var(--fs-small);
     color: var(--ink);
     background: var(--paper);
     border: 1px solid var(--line);
@@ -86,18 +103,15 @@
   input[type="search"]::placeholder { color: var(--muted-2); }
   input[type="search"]:focus { border-color: var(--ink); }
 
-  .filters {
-    display: flex;
-    gap: 6px;
-    padding: 0 20px 12px;
-    flex-wrap: wrap;
-  }
+  .filters { display: flex; gap: 6px; padding: 0 22px 12px; flex-wrap: wrap; }
+
   .filter {
     font-family: var(--mono);
-    font-size: 10px;
+    font-size: var(--fs-micro);
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    padding: 4px 8px;
+    letter-spacing: 0.07em;
+    padding: 5px 9px;
     background: var(--paper);
     color: var(--muted);
     border: 1px solid var(--line);
@@ -107,30 +121,23 @@
   .filter.active { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 
   .rail-count {
-    padding: 0 20px 10px;
-    font-family: var(--mono);
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted);
+    margin: 0 22px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
     display: flex;
     justify-content: space-between;
-    border-bottom: 1px solid var(--line);
-    padding-bottom: 8px;
-    margin: 0 20px 0;
-    padding-left: 0;
-    padding-right: 0;
+    font-family: var(--mono);
+    font-size: var(--fs-micro);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--muted);
   }
 
-  .case-list {
-    list-style: none;
-    overflow-y: auto;
-    flex: 1 1 auto;
-    min-height: 0;
-  }
+  .case-list { list-style: none; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
 
   .case-item {
-    padding: 10px 20px;
+    padding: 11px 22px;
     border-bottom: 1px solid var(--line);
     cursor: pointer;
     display: block;
@@ -138,27 +145,19 @@
   .case-item:hover { background: var(--surface); }
   .case-item.selected { background: var(--ink); }
   .case-item.selected * { color: var(--paper) !important; }
-  .case-item.selected .mono-dim { color: var(--muted-2) !important; }
 
   .case-id {
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--fs-small);
     font-weight: 600;
     display: block;
     word-break: break-all;
-    line-height: 1.35;
+    line-height: 1.3;
   }
-
-  .case-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 8px;
-    margin-top: 4px;
-  }
+  .case-row { display: flex; justify-content: space-between; gap: 8px; margin-top: 5px; }
 
   .case-target {
-    font-size: 11px;
+    font-size: var(--fs-small);
     color: var(--muted);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -168,232 +167,257 @@
 
   .mono-dim {
     font-family: var(--mono);
-    font-size: 10px;
+    font-size: var(--fs-micro);
+    font-weight: 600;
     color: var(--muted-2);
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     white-space: nowrap;
   }
 
-  /* Rail footer controls */
-  .rail-foot {
-    border-top: 1px solid var(--line-bold);
-    padding: 14px 20px 18px;
-    background: var(--surface);
+  /* ── Main ──────────────────────────────────────────────────── */
+  main { flex: 1 1 auto; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; }
+
+  /* Run bar — always visible, so running a case is never hidden */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--paper);
+    border-bottom: 2px solid var(--ink);
+    padding: 14px 44px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
   }
 
-  .field { margin-bottom: 10px; }
-  .field label {
+  .tb-id { min-width: 0; }
+  .tb-case {
     display: block;
     font-family: var(--mono);
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-    margin-bottom: 4px;
+    font-size: var(--fs-h2);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    word-break: break-all;
+    line-height: 1.25;
   }
+  .tb-sub { display: block; font-size: var(--fs-small); color: var(--muted); margin-top: 3px; }
 
-  select {
-    width: 100%;
+  .tb-controls { margin-left: auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+  .tb-controls select {
     padding: 7px 8px;
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--fs-small);
     background: var(--paper);
     border: 1px solid var(--line);
     border-radius: 0;
     color: var(--ink);
     outline: none;
+    max-width: 240px;
   }
-  select:focus { border-color: var(--ink); }
+  .tb-controls select:focus { border-color: var(--ink); }
 
   .checkbox-row {
     display: flex;
     align-items: center;
     gap: 7px;
-    font-size: 12px;
-    color: var(--ink);
-    margin-bottom: 12px;
+    font-size: var(--fs-small);
     cursor: pointer;
     user-select: none;
+    white-space: nowrap;
   }
-  .checkbox-row input { width: 13px; height: 13px; accent-color: #000; cursor: pointer; }
+  .checkbox-row input { width: 14px; height: 14px; accent-color: #000; cursor: pointer; }
 
   .btn {
-    width: 100%;
-    padding: 10px 12px;
+    padding: 9px 18px;
     font-family: var(--sans);
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--fs-h2);
+    font-weight: 700;
     background: var(--ink);
     color: var(--paper);
     border: 1px solid var(--ink);
     border-radius: 0;
     cursor: pointer;
+    white-space: nowrap;
   }
-  .btn:hover:not(:disabled) { background: #26262a; border-color: #26262a; }
+  .btn:hover:not(:disabled) { background: #2a2a2a; border-color: #2a2a2a; }
   .btn:disabled { background: var(--surface-2); color: var(--muted-2); border-color: var(--line); cursor: not-allowed; }
 
-  .rail-status {
-    margin-top: 10px;
+  .tb-status {
+    flex-basis: 100%;
     font-family: var(--mono);
-    font-size: 10px;
-    line-height: 1.4;
-    color: var(--muted);
-    min-height: 14px;
+    font-size: var(--fs-micro);
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    min-height: 0;
   }
+  .tb-status:empty { display: none; }
 
-  /* ── Main column ───────────────────────────────────────────── */
-  main {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow-y: auto;
-    background: var(--paper);
-  }
-
-  .wrap {
-    max-width: 1080px;
-    margin: 0 auto;
-    padding: 40px 48px 120px;
-  }
+  .wrap { max-width: 1040px; width: 100%; margin: 0 auto; padding: 36px 44px 140px; }
 
   /* Empty state */
   .empty {
-    height: 100%;
+    flex: 1 1 auto;
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
     text-align: center;
-    padding: 40px;
+    padding: 48px;
   }
-  .empty h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 8px; }
-  .empty p { color: var(--muted); max-width: 380px; font-size: 13px; }
+  .empty h1 { font-size: var(--fs-display); font-weight: 800; letter-spacing: -0.03em; margin-bottom: 10px; }
+  .empty p { color: var(--muted); max-width: 420px; font-size: var(--fs-body); }
 
-  /* Answer bar — the headline conclusion, visible immediately */
+  /* ── Answer bar: the loudest block on the page ─────────────── */
   .answer {
-    border: 1px solid var(--line-bold);
-    padding: 18px 20px;
+    border: 2px solid var(--ink);
+    padding: 24px;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+    grid-template-columns: 1fr auto;
     align-items: center;
-    gap: 22px;
-    margin-bottom: 44px;
+    gap: 20px 28px;
+    margin-bottom: 56px;
   }
-  @media (max-width: 1000px) {
-    .answer { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .answer-primary,
+  .answer-secondary { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+
+  @media (max-width: 820px) {
+    .answer { grid-template-columns: 1fr; }
+    .answer-primary, .answer-secondary { grid-template-columns: 1fr; }
+    .answer-verdict { grid-row: auto; grid-column: 1; justify-self: start; }
   }
-  .answer-item { min-width: 0; }
-  .answer-label {
-    font-family: var(--mono);
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--muted);
-    display: block;
-    margin-bottom: 3px;
-  }
+
   .answer-value {
+    display: block;
     font-family: var(--mono);
-    font-size: 15px;
+    font-size: var(--fs-display);
     font-weight: 700;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.035em;
+    line-height: 1.2;
+    margin-top: 6px;
     overflow-wrap: break-word;
   }
+  .answer-value.small {
+    font-size: var(--fs-h1);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.35;
+  }
+
   .answer-verdict {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    align-self: center;
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--fs-small);
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
-    padding: 7px 12px;
-    border: 1px solid var(--ink);
+    letter-spacing: 0.09em;
+    padding: 11px 18px;
+    border: 2px solid var(--ink);
     white-space: nowrap;
-    justify-self: end;
   }
   .answer-verdict.match { background: var(--ink); color: var(--paper); }
-  .answer-verdict.miss  { background: var(--paper); color: var(--ink); }
 
-  /* Sections */
-  section { margin-bottom: 48px; }
+  /* ── Sections ──────────────────────────────────────────────── */
+  section { margin-bottom: 60px; }
 
   .sec-head {
     display: flex;
     align-items: baseline;
-    gap: 12px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--line-bold);
-    margin-bottom: 20px;
+    gap: 14px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid var(--ink);
+    margin-bottom: 24px;
   }
   .sec-num {
     font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--muted);
-    letter-spacing: 0.06em;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--muted-2);
+    letter-spacing: 0.05em;
   }
   .sec-title {
-    font-size: 15px;
+    font-size: var(--fs-h1);
     font-weight: 700;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.022em;
+    line-height: 1.25;
   }
   .sec-note {
     margin-left: auto;
     font-family: var(--mono);
-    font-size: 10px;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-  }
-
-  h3.sub {
-    font-family: var(--mono);
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--muted);
-    margin-bottom: 8px;
+    font-size: var(--fs-micro);
     font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    white-space: nowrap;
   }
 
-  /* Definition grid */
+  .sub-head {
+    font-family: var(--mono);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--muted);
+    margin: 22px 0 10px;
+    display: block;
+  }
+
+  /* Facts grid — borders instead of gap-background so a short last row
+     never leaves a grey hole. */
   .facts {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 1px;
-    background: var(--line);
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 0;
     border: 1px solid var(--line);
   }
-  .fact { background: var(--paper); padding: 12px 14px; }
+  .fact {
+    padding: 14px 16px;
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
   .fact dt {
     font-family: var(--mono);
-    font-size: 10px;
+    font-size: var(--fs-micro);
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.09em;
     color: var(--muted);
-    margin-bottom: 4px;
+    display: block;
   }
-  .fact dd { font-size: 13px; font-weight: 600; overflow-wrap: break-word; word-break: normal; }
-  .fact dd.mono { font-family: var(--mono); font-weight: 600; }
+  .fact dd {
+    font-size: var(--fs-h2);
+    font-weight: 600;
+    margin-top: 5px;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+  .fact dd.mono { font-family: var(--mono); letter-spacing: -0.01em; }
 
-  /* Three modality panels */
-  .modalities {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
+  .hint {
+    font-size: var(--fs-small);
+    color: var(--muted);
+    margin-top: 12px;
+    line-height: 1.55;
+    max-width: 70ch;
   }
-  @media (max-width: 1100px) { .modalities { grid-template-columns: 1fr; } }
 
-  .panel {
-    border: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
+  /* ── Modality panels ───────────────────────────────────────── */
+  .modalities { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  @media (max-width: 1120px) { .modalities { grid-template-columns: 1fr; } }
+
+  .panel { border: 1px solid var(--line); display: flex; flex-direction: column; overflow: hidden; }
+
   .panel-head {
-    padding: 12px 14px;
-    border-bottom: 1px solid var(--line);
+    padding: 13px 15px;
+    border-bottom: 1px solid var(--ink);
     background: var(--surface);
     display: flex;
     justify-content: space-between;
@@ -402,94 +426,108 @@
   }
   .panel-name {
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--fs-data);
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.07em;
   }
   .panel-count {
     font-family: var(--mono);
-    font-size: 10px;
+    font-size: var(--fs-micro);
+    font-weight: 600;
     color: var(--muted);
     white-space: nowrap;
   }
-  .panel-body { padding: 14px; flex: 1 1 auto; }
+  .panel-body { padding: 15px; flex: 1 1 auto; }
   .panel-desc {
-    font-size: 11px;
+    font-size: var(--fs-small);
     color: var(--muted);
     line-height: 1.5;
-    margin-bottom: 12px;
+    margin-bottom: 14px;
   }
 
+  /* Metric rows: name on its own line so long metric ids stay readable */
   .metric-line {
-    font-family: var(--mono);
-    font-size: 11px;
-    padding: 7px 0;
+    padding: 9px 0;
     border-top: 1px solid var(--line);
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
+    display: block;
   }
   .metric-line:first-of-type { border-top: none; }
-  .metric-line .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .metric-line .val { white-space: nowrap; color: var(--muted); }
-  .metric-line .val b { color: var(--ink); }
-
-  .empty-note {
-    font-size: 11px;
-    color: var(--muted);
-    font-style: italic;
-    line-height: 1.5;
+  .metric-line .name {
+    display: block;
+    font-family: var(--mono);
+    font-size: var(--fs-small);
+    overflow-wrap: anywhere;
   }
+  .metric-line .val {
+    display: block;
+    font-family: var(--mono);
+    font-size: var(--fs-micro);
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .metric-line .val b { color: var(--ink); font-weight: 700; font-size: var(--fs-small); }
+
+  .empty-note { font-size: var(--fs-small); color: var(--muted); font-style: italic; line-height: 1.5; }
 
   /* Log evidence */
-  #log-body { max-height: 380px; overflow-y: auto; }
+  #log-body { max-height: 400px; overflow-y: auto; }
+  .log-svc {
+    font-family: var(--mono);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 7px;
+  }
   .log-snippet {
     font-family: var(--mono);
-    font-size: 10px;
+    font-size: 10.5px;
     line-height: 1.55;
-    margin-bottom: 10px;
-    padding-left: 8px;
+    margin-bottom: 12px;
+    padding-left: 9px;
     border-left: 2px solid var(--ink);
   }
   .log-line { overflow-wrap: anywhere; word-break: break-word; }
   .log-line.target { font-weight: 700; }
   .log-line.before { color: var(--muted-2); }
   .log-line.after { color: var(--muted); }
-  .log-svc { font-family: var(--mono); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
 
-  /* Tables */
+  /* ── Tables ────────────────────────────────────────────────── */
   table { width: 100%; border-collapse: collapse; }
+
   th {
     font-family: var(--mono);
-    font-size: 10px;
+    font-size: var(--fs-micro);
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     color: var(--muted);
     text-align: left;
-    font-weight: 600;
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--line-bold);
+    padding: 9px 11px;
+    border-bottom: 2px solid var(--ink);
     white-space: nowrap;
   }
   td {
-    padding: 9px 10px;
+    padding: 10px 11px;
     border-bottom: 1px solid var(--line);
-    font-size: 12px;
+    font-size: var(--fs-data);
     vertical-align: top;
   }
-  td.mono, th.mono { font-family: var(--mono); }
-  tr.is-truth td { background: var(--surface-2); font-weight: 600; }
+  td.mono { font-family: var(--mono); }
+  tr.is-truth td { background: var(--surface-2); font-weight: 700; }
   tr.is-winner td { font-weight: 700; }
-  .rank-cell { font-family: var(--mono); font-weight: 700; width: 40px; }
+  .rank-cell { font-family: var(--mono); font-weight: 700; width: 44px; color: var(--muted); }
+  tr.is-winner .rank-cell { color: var(--ink); }
 
   .tag {
     display: inline-block;
     font-family: var(--mono);
     font-size: 9px;
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    padding: 2px 5px;
+    letter-spacing: 0.07em;
+    padding: 3px 6px;
     border: 1px solid var(--line);
     color: var(--muted);
     white-space: nowrap;
@@ -497,104 +535,101 @@
   .tag.solid { background: var(--ink); color: var(--paper); border-color: var(--ink); }
   .tag.outline { background: var(--paper); color: var(--ink); border-color: var(--ink); }
 
-  /* Token budget bars */
-  .budget { margin-top: 14px; }
+  /* ── Token budget ──────────────────────────────────────────── */
+  .budget { margin: 18px 0 26px; }
   .budget-row {
     display: grid;
-    grid-template-columns: 90px 1fr 70px;
+    grid-template-columns: 82px 1fr 74px;
     align-items: center;
-    gap: 12px;
-    margin-bottom: 8px;
+    gap: 14px;
+    margin-bottom: 9px;
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
-  .budget-label { text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-size: 10px; }
-  .budget-track { height: 6px; background: var(--surface-2); border: 1px solid var(--line); display: block; }
+  .budget-label {
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--muted);
+  }
+  .budget-track { height: 7px; background: var(--surface-2); border: 1px solid var(--line); display: block; }
   .budget-fill { height: 100%; background: var(--ink); display: block; }
   .budget-val { text-align: right; color: var(--muted); white-space: nowrap; }
 
-  /* Raw blocks */
+  /* ── Raw text ──────────────────────────────────────────────── */
   pre {
     font-family: var(--mono);
-    font-size: 11px;
-    line-height: 1.6;
+    font-size: var(--fs-small);
+    line-height: 1.65;
     background: var(--surface);
     border: 1px solid var(--line);
-    padding: 14px;
-    overflow-x: auto;
+    padding: 16px;
+    overflow: auto;
     white-space: pre-wrap;
     word-break: break-word;
     color: var(--ink);
     max-height: 340px;
-    overflow-y: auto;
   }
 
-  details { border-top: 1px solid var(--line); margin-top: 16px; }
+  details { border-top: 1px solid var(--line); margin-top: 20px; }
   details summary {
     cursor: pointer;
     font-family: var(--mono);
-    font-size: 10px;
+    font-size: var(--fs-micro);
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     color: var(--muted);
-    padding: 10px 0;
+    padding: 11px 0;
     list-style: none;
   }
   details summary::-webkit-details-marker { display: none; }
-  details summary::before { content: "+ "; font-weight: 700; }
+  details summary::before { content: "+ "; }
   details[open] summary::before { content: "− "; }
   details summary:hover { color: var(--ink); }
-  details pre { margin-bottom: 14px; }
+  details pre { margin-bottom: 16px; }
 
-  /* Report prose */
-  .summary-line {
-    font-size: 14px;
-    line-height: 1.6;
-    padding-bottom: 16px;
-    margin-bottom: 16px;
+  /* ── Report prose ──────────────────────────────────────────── */
+  .lead {
+    font-size: var(--fs-h1);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.4;
+    padding-bottom: 20px;
+    margin-bottom: 22px;
     border-bottom: 1px solid var(--line);
   }
 
-  .insight { margin-bottom: 14px; }
-  .insight-label {
-    font-family: var(--mono);
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-    margin-bottom: 3px;
-  }
-  .insight-text { font-size: 13px; line-height: 1.55; }
+  .insight { margin-bottom: 18px; max-width: 78ch; }
+  .insight-text { font-size: var(--fs-body); line-height: 1.6; margin-top: 4px; }
 
-  /* Stage timeline */
-  .stages { display: flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--line); }
-  .stage {
-    flex: 1 1 140px;
-    padding: 10px 12px;
-    border-right: 1px solid var(--line);
-    min-width: 0;
-  }
+  /* ── Stage strip ───────────────────────────────────────────── */
+  .stages { display: flex; flex-wrap: wrap; border: 1px solid var(--line); margin-top: 18px; }
+  .stage { flex: 1 1 150px; padding: 12px 14px; border-right: 1px solid var(--line); min-width: 0; }
   .stage:last-child { border-right: none; }
   .stage-name {
     font-family: var(--mono);
-    font-size: 10px;
+    font-size: var(--fs-micro);
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
     color: var(--muted);
     display: block;
-    margin-bottom: 3px;
+    margin-bottom: 4px;
   }
-  .stage-val { font-family: var(--mono); font-size: 11px; font-weight: 600; }
+  .stage-val { font-family: var(--mono); font-size: var(--fs-small); font-weight: 600; }
   .stage.ok .stage-val::before { content: "✓ "; }
   .stage.fallback .stage-val::before { content: "○ "; }
   .stage.error .stage-val::before { content: "✗ "; }
 
+  /* ── Call graph ────────────────────────────────────────────── */
   .graph-row {
     display: flex;
     gap: 10px;
     font-family: var(--mono);
-    font-size: 11px;
-    padding: 7px 0;
+    font-size: var(--fs-small);
+    padding: 8px 0;
     border-top: 1px solid var(--line);
     align-items: baseline;
   }
@@ -603,33 +638,20 @@
   .graph-arrow { color: var(--muted-2); }
   .graph-callees { color: var(--muted); word-break: break-word; }
 
-  .hint {
-    font-size: 11px;
-    color: var(--muted);
-    margin-top: 10px;
-    line-height: 1.5;
-  }
-
-  .scroll-hint {
-    font-size: 11px;
-    color: var(--muted);
-    text-align: center;
-    padding: 10px;
-    border-top: 1px solid var(--line);
-  }
+  .foot { font-size: var(--fs-small); color: var(--muted); text-align: center; padding-top: 8px; }
 </style>
 </head>
 <body>
 
-<!-- ───────────────────────── Left rail ───────────────────────── -->
+<!-- ═══════════════════ Rail ═══════════════════ -->
 <aside class="rail">
   <div class="rail-head">
-    <div class="brand">Observa<span>Sage</span></div>
-    <p class="tagline">Which service caused this incident? Explained from logs, metrics and traces.</p>
+    <div class="brand">Observa<em>Sage</em></div>
+    <p class="tagline">Find the service that caused an incident, using its logs, metrics and traces.</p>
   </div>
 
   <div class="search-wrap">
-    <input type="search" id="search" placeholder="Search case id or service…" autocomplete="off">
+    <input type="search" id="search" placeholder="Search case or service…" autocomplete="off">
   </div>
 
   <div class="filters">
@@ -645,56 +667,62 @@
   </div>
 
   <ul class="case-list" id="case-list"></ul>
-
-  <div class="rail-foot">
-    <div class="field">
-      <label for="mode-select">How much evidence to use</label>
-      <select id="mode-select">
-        <option value="fusion">Everything — logs + metrics + traces</option>
-        <option value="logs-metrics">Logs + metrics only</option>
-        <option value="logs-traces">Logs + traces only</option>
-        <option value="logs-only">Logs only</option>
-      </select>
-    </div>
-    <label class="checkbox-row">
-      <input type="checkbox" id="use-llm">
-      <span>Ask the live LLM, not just local rules</span>
-    </label>
-    <button class="btn" id="btn-run" disabled>Analyze this case</button>
-    <div class="rail-status" id="rail-status">Select a case to begin</div>
-  </div>
 </aside>
 
-<!-- ───────────────────────── Main column ─────────────────────── -->
+<!-- ═══════════════════ Main ═══════════════════ -->
 <main id="main">
+
+  <!-- Run bar -->
+  <header class="topbar" id="topbar" hidden>
+    <div class="tb-id">
+      <span class="tb-case" id="tb-case">—</span>
+      <span class="tb-sub" id="tb-sub"></span>
+    </div>
+    <div class="tb-controls">
+      <select id="mode-select" title="How much evidence to use">
+        <option value="fusion">All three signals</option>
+        <option value="logs-metrics">Logs + metrics</option>
+        <option value="logs-traces">Logs + traces</option>
+        <option value="logs-only">Logs only</option>
+      </select>
+      <label class="checkbox-row">
+        <input type="checkbox" id="use-llm">
+        <span>Live LLM</span>
+      </label>
+      <button class="btn" id="btn-run" disabled>Run analysis</button>
+    </div>
+    <div class="tb-status" id="tb-status"></div>
+  </header>
+
   <div class="empty" id="empty-state">
-    <h1>Pick a case on the left</h1>
-    <p>Each case is one recorded incident with its logs, metrics and traces. ObservaSage reads them and names the service it believes caused the failure.</p>
+    <h1>Pick a case to start</h1>
+    <p>Each case is one recorded incident with its own logs, metrics and traces. Choose one on the left, run it, and you will see exactly what was collected, what was sent to the model, and what it concluded.</p>
   </div>
 
   <div class="wrap" id="workbench" hidden>
 
-    <!-- Headline conclusion -->
+    <!-- Conclusion -->
     <div class="answer" id="answer-bar"></div>
 
-    <!-- 01 · The case -->
+    <!-- 01 -->
     <section>
       <div class="sec-head">
         <span class="sec-num">01</span>
-        <span class="sec-title">What this case is about</span>
+        <span class="sec-title">The incident</span>
         <span class="sec-note" id="case-dataset"></span>
       </div>
       <dl class="facts" id="case-facts"></dl>
-      <div class="hint" id="case-hint"></div>
+      <p class="hint" id="case-hint"></p>
     </section>
 
-    <!-- 02 · What we retrieved -->
+    <!-- 02 -->
     <section>
       <div class="sec-head">
         <span class="sec-num">02</span>
-        <span class="sec-title">What we pulled out of the telemetry</span>
+        <span class="sec-title">What the telemetry showed</span>
         <span class="sec-note" id="retrieval-note"></span>
       </div>
+
       <div class="modalities">
         <div class="panel">
           <div class="panel-head">
@@ -702,7 +730,7 @@
             <span class="panel-count" id="log-count">—</span>
           </div>
           <div class="panel-body">
-            <p class="panel-desc">Error lines found in service logs, compared against what a healthy run looks like.</p>
+            <p class="panel-desc">Error lines in service logs, compared against a healthy run.</p>
             <div id="log-body"></div>
           </div>
         </div>
@@ -713,7 +741,7 @@
             <span class="panel-count" id="metric-count">—</span>
           </div>
           <div class="panel-body">
-            <p class="panel-desc">Resource counters (CPU, memory, disk, sockets) that moved away from their normal range.</p>
+            <p class="panel-desc">CPU, memory, disk and socket counters that moved outside their normal range.</p>
             <div id="metric-body"></div>
           </div>
         </div>
@@ -724,61 +752,59 @@
             <span class="panel-count" id="trace-count">—</span>
           </div>
           <div class="panel-body">
-            <p class="panel-desc">Request call chains between services, and which service stalled or errored deepest.</p>
+            <p class="panel-desc">The request call chain, and which service stalled or errored deepest.</p>
             <div id="trace-body"></div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 03 · What went into the LLM -->
+    <!-- 03 -->
     <section>
       <div class="sec-head">
         <span class="sec-num">03</span>
-        <span class="sec-title">What we send to the LLM</span>
+        <span class="sec-title">The prompt we sent</span>
         <span class="sec-note" id="prompt-note"></span>
       </div>
       <div id="prompt-body"></div>
     </section>
 
-    <!-- 04 · What the LLM said -->
+    <!-- 04 -->
     <section>
       <div class="sec-head">
         <span class="sec-num">04</span>
-        <span class="sec-title">What we get back from the LLM</span>
+        <span class="sec-title">The model's answer</span>
         <span class="sec-note" id="report-note"></span>
       </div>
       <div id="report-body"></div>
     </section>
 
-    <!-- 05 · The result -->
+    <!-- 05 -->
     <section>
       <div class="sec-head">
         <span class="sec-num">05</span>
-        <span class="sec-title">What we found as a result</span>
+        <span class="sec-title">The verdict</span>
         <span class="sec-note" id="verdict-note"></span>
       </div>
       <div id="verdict-body"></div>
     </section>
 
-    <div class="scroll-hint" id="run-info"></div>
+    <div class="foot" id="run-info"></div>
   </div>
 </main>
 
 <script>
 "use strict";
 
-/* ═══════════════════════════════════════════════════════════════
-   State
-   ═══════════════════════════════════════════════════════════════ */
+/* ═══════════════════ State ═══════════════════ */
 const state = {
   cases: [],
   filter: 'all',
   search: '',
-  selected: null,      // case_id
+  selected: null,
   mode: 'fusion',
-  analysis: null,      // API payload for the selected case
-  meta: null,          // /api/case/{id}
+  analysis: null,
+  meta: null,
   busy: false,
 };
 
@@ -790,7 +816,7 @@ const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({
 
 const num = (v, d = 0) => (v == null || Number.isNaN(Number(v))) ? '—' : Number(v).toFixed(d);
 
-/* Metric values span 0.001 to billions; keep them readable. */
+/* Values span 0.001 to billions. */
 const fmtValue = (v) => {
   if (v == null || Number.isNaN(Number(v))) return '—';
   const n = Number(v);
@@ -802,22 +828,18 @@ const fmtValue = (v) => {
   return n.toFixed(2);
 };
 
-const humanize = (s) => String(s || '')
-  .replace(/_/g, ' ')
-  .replace(/\b\w/g, (c) => c.toUpperCase());
+const humanize = (s) => String(s || '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
 const BUCKET_TEXT = {
-  hit: 'Named the right service, in first place.',
-  ranking_miss: 'Named the right service, but not in first place.',
-  localization_miss: 'Picked the wrong service.',
-  category_miss: 'Right service, but described the failure type wrongly.',
-  localization_and_category_miss: 'Wrong service and wrong failure type.',
-  complete_miss: 'Wrong service and wrong failure type.',
+  hit: 'It named the right service, in first place.',
+  ranking_miss: 'It named the right service, but not in first place.',
+  localization_miss: 'It picked the wrong service.',
+  category_miss: 'It found the right service but described the failure type wrongly.',
+  localization_and_category_miss: 'It picked the wrong service and the wrong failure type.',
+  complete_miss: 'It picked the wrong service and the wrong failure type.',
 };
 
-/* ═══════════════════════════════════════════════════════════════
-   Case list
-   ═══════════════════════════════════════════════════════════════ */
+/* ═══════════════════ Case list ═══════════════════ */
 async function loadCases() {
   try {
     const res = await fetch(`/api/cases?mode=${encodeURIComponent(state.mode)}&limit=1000`);
@@ -826,7 +848,7 @@ async function loadCases() {
     state.cases = data.cases || [];
     renderCaseList();
   } catch (err) {
-    $('rail-count').textContent = 'Could not load cases';
+    $('rail-count').textContent = 'Could not load';
     setStatus(`API error: ${err.message}`);
   }
 }
@@ -846,13 +868,11 @@ function renderCaseList() {
   const visible = state.cases.filter(passesFilter);
   const list = $('case-list');
 
-  const scored = state.cases.filter((c) => c.scored);
-  const hits = scored.filter((c) => c.top1_hit).length;
-  $('rail-count').textContent = `${visible.length} of ${state.cases.length} shown`;
+  $('rail-count').textContent = `${visible.length} of ${state.cases.length}`;
   $('rail-mode').textContent = state.mode;
 
   if (!visible.length) {
-    list.innerHTML = '<li class="case-item"><span class="case-id">No cases match</span></li>';
+    list.innerHTML = '<li class="case-item"><span class="case-id">Nothing matches</span></li>';
     return;
   }
 
@@ -881,9 +901,7 @@ function renderCaseList() {
   });
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   Selection
-   ═══════════════════════════════════════════════════════════════ */
+/* ═══════════════════ Selection ═══════════════════ */
 async function selectCase(caseId) {
   state.selected = caseId;
   state.analysis = null;
@@ -893,11 +911,14 @@ async function selectCase(caseId) {
     url.searchParams.set('case', caseId);
     history.replaceState(null, '', url);
   } catch (_) { /* ignore */ }
+
   renderCaseList();
   $('empty-state').hidden = true;
+  $('topbar').hidden = false;
   $('workbench').hidden = false;
   $('btn-run').disabled = false;
-  setStatus('Loading case…');
+  $('tb-case').textContent = caseId;
+  setStatus('Loading…');
 
   try {
     const [metaRes, artRes] = await Promise.all([
@@ -910,60 +931,56 @@ async function selectCase(caseId) {
     renderCaseMeta();
     renderAnalysis();
     setStatus(state.analysis && state.analysis.has_artifact
-      ? 'Showing stored analysis'
-      : 'No stored analysis — press Analyze');
+      ? 'Stored result loaded'
+      : 'Not run yet — press Run analysis');
   } catch (err) {
     setStatus(`Failed: ${err.message}`);
   }
 }
 
 function setStatus(msg) {
-  $('rail-status').textContent = msg;
+  $('tb-status').textContent = msg || '';
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   Rendering — 01 · the case
-   ═══════════════════════════════════════════════════════════════ */
+/* ═══════════════════ 01 ═══════════════════ */
 function renderCaseMeta() {
   const m = state.meta || {};
   const files = m.telemetry_files || {};
   const present = Object.entries(files).filter(([, v]) => v && v.exists).length;
+  const dataset = (state.cases.find((c) => c.case_id === state.selected) || {}).dataset || '';
 
   const inject = m.inject_time
     ? new Date(Number(m.inject_time) * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' UTC'
     : '—';
 
-  $('case-dataset').textContent = (state.cases.find((c) => c.case_id === state.selected) || {}).dataset || '';
+  $('tb-sub').textContent = dataset ? `${dataset} · fault ${String(m.ground_truth_fault || '').toUpperCase()}` : '';
+  $('case-dataset').textContent = dataset;
 
   $('case-facts').innerHTML = `
-    <div class="fact"><dt>Case</dt><dd class="mono">${esc(state.selected)}</dd></div>
     <div class="fact"><dt>Service that failed</dt><dd>${esc(m.ground_truth_service || 'unknown')}</dd></div>
     <div class="fact"><dt>Fault injected</dt><dd>${esc(String(m.ground_truth_fault || 'unknown').toUpperCase())}</dd></div>
-    <div class="fact"><dt>Injected at</dt><dd class="mono" style="font-size:11px">${esc(inject)}</dd></div>
-    <div class="fact"><dt>Telemetry files</dt><dd>${present} of ${Object.keys(files).length} present</dd></div>`;
+    <div class="fact"><dt>Injected at</dt><dd class="mono" style="font-size:var(--fs-data)">${esc(inject)}</dd></div>
+    <div class="fact"><dt>Telemetry</dt><dd>${present} of ${Object.keys(files).length} files</dd></div>`;
 
   $('case-hint').textContent =
-    'The "service that failed" and "fault injected" rows are the recorded ground truth for this incident — they are what the diagnosis is graded against.';
+    'The first two rows are the recorded ground truth for this incident — that is what the diagnosis is graded against. Everything below is produced by the system, not by looking at the answer.';
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   Rendering — everything downstream of the artifact
-   ═══════════════════════════════════════════════════════════════ */
+/* ═══════════════════ Artifact render ═══════════════════ */
 function renderAnalysis() {
   const a = state.analysis;
 
   if (!a || !a.found) {
     $('answer-bar').innerHTML = `
-      <div class="answer-item">
-        <span class="answer-label">Status</span>
-        <span class="answer-value">Not analyzed yet</span>
+      <div>
+        <span class="label">Status</span>
+        <span class="answer-value small">Not analyzed</span>
       </div>
-      <div class="answer-verdict miss">No result</div>`;
-    clearSections('Press “Analyze this case” to run the pipeline.');
+      <div class="answer-verdict">No result</div>`;
+    clearSections('Press “Run analysis” in the bar above to process this case.');
     return;
   }
 
-  // CSV-only summary (no full artifact)
   if (!a.has_artifact || !a.artifact) {
     renderSummaryOnly(a);
     return;
@@ -972,11 +989,9 @@ function renderAnalysis() {
   const art = a.artifact;
   const report = a.report || art.report || {};
   const score = a.score || art.evaluation || {};
-  const fusion = art.fusion || {};
-  const ev = art.evidence || {};
 
-  renderAnswerBar(art, report, score);
-  renderRetrieval(art, ev, fusion);
+  renderAnswerBar(report, score);
+  renderRetrieval(art);
   renderPrompt(art);
   renderReport(report, art);
   renderVerdict(art, report, score);
@@ -995,45 +1010,70 @@ function clearSections(msg) {
 
 function renderSummaryOnly(a) {
   const s = a.score || {};
-  const truth = s.ground_truth_service || '';
-  const pred = s.predicted_service || '—';
-  const hit = !!s.top1_hit;
   $('answer-bar').innerHTML = `
-    ${answerItem('Predicted', pred)}
-    ${answerItem('Actual', truth)}
-    <div class="answer-verdict ${hit ? 'match' : 'miss'}">${hit ? '✓ Match' : '✗ Miss'}</div>`;
-  clearSections('Only the saved score for this case is available. Press “Analyze this case” to regenerate the full evidence trail.');
+    <div class="answer-primary">
+      <div>
+        <span class="label">We named</span>
+        <span class="answer-value">${esc(s.predicted_service || '—')}</span>
+      </div>
+      <div>
+        <span class="label">Actual culprit</span>
+        <span class="answer-value">${esc(s.ground_truth_service || '—')}</span>
+      </div>
+    </div>
+    <div class="answer-verdict ${s.top1_hit ? 'match' : ''}">${s.top1_hit ? '✓ Match' : '✗ Miss'}</div>
+    <div class="answer-secondary">
+      <div>
+        <span class="label">Failure type</span>
+        <span class="answer-value small">${esc(s.predicted_category || '—')}</span>
+      </div>
+      <div>
+        <span class="label">Confidence</span>
+        <span class="answer-value small">${s.confidence != null ? Math.round(s.confidence * 100) + '%' : '—'}</span>
+      </div>
+    </div>`;
+  clearSections('Only the saved score is available for this case. Run the analysis to rebuild the full evidence trail.');
   $('verdict-body').innerHTML = scoreTable([s]);
 }
 
-function answerItem(label, value) {
-  return `<div class="answer-item">
-    <span class="answer-label">${esc(label)}</span>
-    <span class="answer-value">${esc(value)}</span>
-  </div>`;
-}
-
-function renderAnswerBar(art, report, score) {
+function renderAnswerBar(report, score) {
   const truth = score.ground_truth_service || (state.meta && state.meta.ground_truth_service) || '—';
   const pred = report.root_cause_service || score.predicted_service || '—';
   const hit = !!score.top1_hit;
   const top3 = !!score.top3_hit;
 
-  let verdictTag = '✗ Not in top 3';
-  let cls = 'miss';
-  if (hit) { verdictTag = '✓ Match'; cls = 'match'; }
-  else if (top3) { verdictTag = '◐ In top 3 only'; cls = 'miss'; }
+  let chip = '✗ Not in top 3';
+  if (hit) chip = '✓ Match';
+  else if (top3) chip = '◐ Top 3 only';
 
   $('answer-bar').innerHTML = `
-    ${answerItem('We named', pred)}
-    ${answerItem('Actual culprit', truth)}
-    ${answerItem('Failure type we reported', report.failure_category || '—')}
-    ${answerItem('Confidence', score.confidence != null ? Math.round(score.confidence * 100) + '%' : '—')}
-    <div class="answer-verdict ${cls}">${verdictTag}</div>`;
+    <div class="answer-primary">
+      <div>
+        <span class="label">We named</span>
+        <span class="answer-value">${esc(pred)}</span>
+      </div>
+      <div>
+        <span class="label">Actual culprit</span>
+        <span class="answer-value">${esc(truth)}</span>
+      </div>
+    </div>
+    <div class="answer-verdict ${hit ? 'match' : ''}">${chip}</div>
+    <div class="answer-secondary">
+      <div>
+        <span class="label">Failure type</span>
+        <span class="answer-value small">${esc(report.failure_category || '—')}</span>
+      </div>
+      <div>
+        <span class="label">Confidence</span>
+        <span class="answer-value small">${score.confidence != null ? Math.round(score.confidence * 100) + '%' : '—'}</span>
+      </div>
+    </div>`;
 }
 
-/* ── 02 · retrieval ─────────────────────────────────────────── */
-function renderRetrieval(art, ev, fusion) {
+/* ═══════════════════ 02 ═══════════════════ */
+function renderRetrieval(art) {
+  const ev = art.evidence || {};
+  const fusion = art.fusion || {};
   const logEvs = ev.log_evidences || {};
   const metricEv = ev.metric_evidence || {};
   const traceEv = ev.trace_evidence || {};
@@ -1043,12 +1083,11 @@ function renderRetrieval(art, ev, fusion) {
   let snippets = 0;
   let logHtml = '';
   Object.keys(logEvs).forEach((svc) => {
-    const e = logEvs[svc];
-    const s = (e && e.snippets) || [];
+    const s = (logEvs[svc] && logEvs[svc].snippets) || [];
     if (!s.length) return;
     snippets += s.length;
-    logHtml += `<div style="margin-bottom:14px">
-      <div class="log-svc">${esc(svc)} · ${s.length} window(s)</div>
+    logHtml += `<div style="margin-bottom:16px">
+      <span class="log-svc">${esc(svc)} · ${s.length} window${s.length === 1 ? '' : 's'}</span>
       ${s.slice(0, 2).map((sn) => `
         <div class="log-snippet">
           <div class="log-line target">${esc(String(sn.target_line).slice(0, 160))}</div>
@@ -1057,38 +1096,37 @@ function renderRetrieval(art, ev, fusion) {
         </div>`).join('')}
     </div>`;
   });
-  $('log-count').textContent = snippets ? `${snippets} snippet(s)` : 'nothing found';
-  $('log-body').innerHTML = logHtml || `<p class="empty-note">No log line matched the error keyword list, so logs contributed no evidence to this diagnosis. ${counts.log_services != null ? `${counts.log_services} services were scanned.` : ''}</p>`;
+  $('log-count').textContent = snippets ? `${snippets} snippet${snippets === 1 ? '' : 's'}` : 'nothing found';
+  $('log-body').innerHTML = logHtml || `<p class="empty-note">No log line matched the error keyword list, so logs contributed nothing to this diagnosis.${counts.log_services != null ? ` ${counts.log_services} services were scanned.` : ''}</p>`;
 
   /* Metrics */
   const alerts = metricEv.alerts || [];
-  $('metric-count').textContent = alerts.length ? `${alerts.length} alert(s)` : 'nothing found';
   const shown = alerts.slice(0, 8);
+  $('metric-count').textContent = alerts.length ? `${alerts.length} alert${alerts.length === 1 ? '' : 's'}` : 'nothing found';
   $('metric-body').innerHTML = alerts.length
     ? shown.map((al) => `
         <div class="metric-line" title="${esc(al.description)}">
           <span class="name">${esc(al.metric_name)}</span>
           <span class="val"><b>${fmtValue(al.current_value)}</b> vs ${fmtValue(al.baseline_mean)}</span>
         </div>`).join('')
-      + `<p class="hint">${metricEv.total_metrics_evaluated || 0} metric series checked${alerts.length > shown.length ? `; showing the top ${shown.length} of ${alerts.length} anomalies` : ''}. "vs" is the normal baseline value.</p>`
+      + `<p class="hint">${metricEv.total_metrics_evaluated || 0} series checked${alerts.length > shown.length ? ` · top ${shown.length} of ${alerts.length} shown` : ''}. “vs” is the normal baseline.</p>`
     : `<p class="empty-note">No metric moved far enough from its normal range to count as an anomaly.</p>`;
 
   /* Traces */
-  const culprit = traceEv.culprit_service;
   $('trace-count').textContent = traceEv.total_traces ? `${traceEv.total_traces} traces` : 'nothing found';
   $('trace-body').innerHTML = `
     <div class="metric-line"><span class="name">Traces evaluated</span><span class="val"><b>${traceEv.total_traces || 0}</b></span></div>
     <div class="metric-line"><span class="name">Failing spans</span><span class="val"><b>${traceEv.error_spans_count || 0}</b></span></div>
     <div class="metric-line"><span class="name">Latency bottlenecks</span><span class="val"><b>${traceEv.latency_bottlenecks_count || 0}</b></span></div>
-    <div class="metric-line"><span class="name">Deepest culprit</span><span class="val"><b>${esc(culprit || 'none')}</b></span></div>
+    <div class="metric-line"><span class="name">Deepest culprit</span><span class="val"><b>${esc(traceEv.culprit_service || 'none')}</b></span></div>
     ${traceEv.culprit_span ? `<p class="hint">Operation <span style="font-family:var(--mono)">${esc(traceEv.culprit_span.operation_name)}</span> at depth ${traceEv.culprit_span.depth}, ${num(traceEv.culprit_span.duration_ms, 1)} ms.</p>` : ''}`;
 
-  const graph = (traceEv.service_dependency_graph) || {};
-  const graphKeys = Object.keys(graph);
-  if (graphKeys.length) {
+  const graph = traceEv.service_dependency_graph || {};
+  const keys = Object.keys(graph);
+  if (keys.length) {
     $('trace-body').insertAdjacentHTML('beforeend', `
-      <h3 class="sub" style="margin-top:16px">Who calls whom</h3>
-      ${graphKeys.slice(0, 8).map((k) => `
+      <span class="sub-head">Who calls whom</span>
+      ${keys.slice(0, 8).map((k) => `
         <div class="graph-row">
           <span class="graph-caller">${esc(k)}</span>
           <span class="graph-arrow">→</span>
@@ -1096,22 +1134,19 @@ function renderRetrieval(art, ev, fusion) {
         </div>`).join('')}`);
   }
 
-  /* Which modality actually voted */
   const votes = fusion.signal_votes || {};
   const active = Object.keys(votes).filter((k) => (votes[k] || []).length);
-  $('retrieval-note').textContent = active.length
-    ? `${active.join(' + ')} contributed`
-    : 'no modality contributed';
+  $('retrieval-note').textContent = active.length ? active.join(' + ') : 'none';
 }
 
-/* ── 03 · prompt ────────────────────────────────────────────── */
+/* ═══════════════════ 03 ═══════════════════ */
 function renderPrompt(art) {
   const p = art.prompt || {};
   const used = p.total_tokens || 0;
   const max = p.max_tokens || 0;
   const pct = max ? Math.round((used / max) * 100) : 0;
 
-  $('prompt-note').textContent = `${used} of ${max} token budget (${pct}%)`;
+  $('prompt-note').textContent = `${used} / ${max} tokens · ${pct}%`;
 
   const bar = (label, val) => {
     const width = max ? Math.min(100, (val / max) * 100) : 0;
@@ -1123,45 +1158,48 @@ function renderPrompt(art) {
   };
 
   $('prompt-body').innerHTML = `
-    <p class="panel-desc" style="margin-bottom:14px">
-      Everything the model was allowed to see. Raw telemetry is compressed into the evidence below so it fits inside the token budget.
+    <p class="hint" style="margin-top:0;margin-bottom:4px">
+      Everything the model is allowed to see. Raw telemetry has already been compressed into the evidence below so it fits the token budget.
     </p>
     <div class="budget">
       ${bar('Traces', p.traces_tokens || 0)}
       ${bar('Metrics', p.metrics_tokens || 0)}
       ${bar('Logs', p.logs_tokens || 0)}
     </div>
-    <h3 class="sub" style="margin-top:22px">The prompt, verbatim</h3>
+    <span class="sub-head" style="margin-top:0">The prompt, verbatim</span>
     <pre>${esc(p.prompt_preview || 'No prompt was assembled for this case.')}</pre>`;
 }
 
-/* ── 04 · report ────────────────────────────────────────────── */
+/* ═══════════════════ 04 ═══════════════════ */
 function renderReport(report, art) {
   const tri = report.evidence_triangulation || {};
   const stage = (art.stage_timings || []).find((s) => s.stage === 'diagnosing') || {};
   const isLocal = stage.status === 'fallback';
 
-  $('report-note').textContent = isLocal ? 'local rules, no LLM' : `${art.engine_type || 'LLM'}`;
+  $('report-note').textContent = isLocal ? 'local rules · no LLM' : (art.engine_type || 'LLM');
 
   const insight = (label, text) => text
-    ? `<div class="insight"><div class="insight-label">${esc(label)}</div><div class="insight-text">${esc(text)}</div></div>`
+    ? `<div class="insight"><span class="label">${esc(label)}</span><div class="insight-text">${esc(text)}</div></div>`
     : '';
 
   $('report-body').innerHTML = `
     ${isLocal
-      ? `<p class="empty-note" style="margin-bottom:16px">The live LLM was not used. The text below was produced by the local rule engine. Tick “Ask the live LLM” and re-analyze to get a model-written explanation.</p>`
+      ? `<p class="empty-note" style="margin-bottom:20px">The live LLM was not used for this run — the text below comes from the local rule engine. Tick “Live LLM” and re-run to get a model-written explanation.</p>`
       : ''}
-    <div class="summary-line">${esc(report.root_cause_summary || 'No summary produced.')}</div>
+    <p class="lead">${esc(report.root_cause_summary || 'No summary was produced.')}</p>
     ${insight('Primary signal', tri.primary_signal)}
     ${insight('Reasoning', tri.triangulation_reasoning)}
     ${insight('What the logs said', tri.logs_insight)}
     ${insight('What the metrics said', tri.metrics_insight)}
     ${insight('What the traces said', tri.traces_insight)}
-    <h3 class="sub" style="margin-top:20px">Services it considered</h3>
-    <div>${(report.culprit_services || []).map((s, i) => `<span class="tag ${i === 0 ? 'solid' : ''}" style="margin-right:6px">${i + 1}. ${esc(s)}</span>`).join('') || '<span class="empty-note">none</span>'}</div>
+    ${(report.culprit_services || []).length
+      ? `<span class="sub-head">Services it considered</span>
+         <div>${report.culprit_services.map((s, i) =>
+            `<span class="tag ${i === 0 ? 'solid' : ''}" style="margin-right:6px">${i + 1}. ${esc(s)}</span>`).join('')}</div>`
+      : ''}
     ${(report.remediation_steps || []).length
-      ? `<h3 class="sub" style="margin-top:20px">Suggested next steps</h3>
-         <ol style="padding-left:18px;font-size:13px;line-height:1.7">${report.remediation_steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>`
+      ? `<span class="sub-head">Suggested next steps</span>
+         <ol style="padding-left:20px;font-size:var(--fs-body);line-height:1.8">${report.remediation_steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>`
       : ''}
     <details>
       <summary>Raw report object</summary>
@@ -1169,7 +1207,7 @@ function renderReport(report, art) {
     </details>`;
 }
 
-/* ── 05 · verdict ───────────────────────────────────────────── */
+/* ═══════════════════ 05 ═══════════════════ */
 function renderVerdict(art, report, score) {
   const ranked = (art.fusion && art.fusion.ranked_services) || [];
   const truth = score.ground_truth_service || '—';
@@ -1180,8 +1218,7 @@ function renderVerdict(art, report, score) {
 
   const rows = ranked.slice(0, 8).map((r, i) => {
     const isTruth = r.service === truth;
-    const isWinner = i === 0;
-    const cls = [isTruth ? 'is-truth' : '', isWinner ? 'is-winner' : ''].filter(Boolean).join(' ');
+    const cls = [isTruth ? 'is-truth' : '', i === 0 ? 'is-winner' : ''].filter(Boolean).join(' ');
     return `<tr class="${cls}">
       <td class="rank-cell">${i + 1}</td>
       <td class="mono">${esc(r.service)}${isTruth ? ' <span class="tag outline">actual</span>' : ''}</td>
@@ -1191,21 +1228,19 @@ function renderVerdict(art, report, score) {
   }).join('');
 
   $('verdict-body').innerHTML = `
-    <p class="summary-line" style="border-bottom:none;padding-bottom:0">
+    <p class="lead" style="font-size:var(--fs-h2);font-weight:400;letter-spacing:0">
       ${esc(BUCKET_TEXT[bucket] || (bucket ? humanize(bucket) : 'Not graded.'))}
-      ${truthRank >= 0 ? ` The actual culprit appears at rank <strong>${truthRank + 1}</strong> of ${ranked.length}.` : ''}
+      ${truthRank >= 0 ? ` The actual culprit sits at rank <strong>${truthRank + 1}</strong> of ${ranked.length}.` : ''}
     </p>
-    ${truthRank > 0 && truthRank < 8
-      ? `<p class="hint" style="margin-bottom:16px">Why the winner outranked the truth: every anomaly adds the same fixed weight to its service, no matter how large the deviation is. A ${num(ranked[0].score - ranked[truthRank].score, 1)}-point gap separates them here.</p>`
-      : ''}
-    <h3 class="sub">How the candidates were scored</h3>
     <table>
-      <thead>
-        <tr><th>Rank</th><th>Service</th><th>Score</th><th>Evidence used</th></tr>
-      </thead>
-      <tbody>${rows || '<tr><td colspan="4" class="empty-note">No candidates scored.</td></tr>'}</tbody>
+      <thead><tr><th>Rank</th><th>Service</th><th>Score</th><th>Evidence used</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="4" class="empty-note">No candidates were scored.</td></tr>'}</tbody>
     </table>
-    <div style="margin-top:20px">${scoreTable([score])}</div>`;
+    <p class="hint">
+      Score is a weighted sum of the evidence pointing at each service. Every anomaly adds a fixed amount, whatever its size — a large deviation and a small one count the same.
+    </p>
+    <span class="sub-head">Scorecard</span>
+    ${scoreTable([score])}`;
 }
 
 function scoreTable(rows) {
@@ -1215,13 +1250,13 @@ function scoreTable(rows) {
     ['Top-3 correct', r.top3_hit ? 'yes' : 'no'],
     ['Reciprocal rank', r.mrr != null ? num(r.mrr, 3) : '—'],
     ['Failure type correct', r.fault_match ? 'yes' : 'no'],
-    ['Our confidence', r.confidence != null ? Math.round(r.confidence * 100) + '%' : '—'],
+    ['Confidence', r.confidence != null ? Math.round(r.confidence * 100) + '%' : '—'],
     ['Prompt tokens', r.prompt_tokens != null ? r.prompt_tokens : '—'],
     ['Runtime', r.duration_ms != null ? `${num(r.duration_ms, 0)} ms` : '—'],
     ['Engine', r.engine_type || '—'],
   ];
   return `<dl class="facts">${cells.map(([k, v]) =>
-    `<div class="fact"><dt>${esc(k)}</dt><dd class="mono" style="font-size:11px">${esc(v)}</dd></div>`
+    `<div class="fact"><dt>${esc(k)}</dt><dd class="mono" style="font-size:var(--fs-data)">${esc(v)}</dd></div>`
   ).join('')}</dl>`;
 }
 
@@ -1235,7 +1270,7 @@ function renderRunInfo(art) {
   ].filter(Boolean);
 
   $('run-info').innerHTML = `
-    ${bits.length ? `<div style="margin-bottom:12px">${esc(bits.join(' · '))}</div>` : ''}
+    ${bits.length ? `<div style="margin-bottom:10px">${esc(bits.join(' · '))}</div>` : ''}
     <div class="stages">
       ${stages.map((s) => `
         <div class="stage ${esc(s.status || '')}">
@@ -1246,15 +1281,13 @@ function renderRunInfo(art) {
     </div>`;
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   Run diagnosis (WebSocket, REST fallback)
-   ═══════════════════════════════════════════════════════════════ */
+/* ═══════════════════ Run ═══════════════════ */
 async function runDiagnosis() {
   if (!state.selected || state.busy) return;
   state.busy = true;
   const btn = $('btn-run');
   btn.disabled = true;
-  btn.textContent = 'Analyzing…';
+  btn.textContent = 'Running…';
 
   const useLlm = $('use-llm').checked;
   const caseId = state.selected;
@@ -1265,7 +1298,7 @@ async function runDiagnosis() {
     settled = true;
     state.busy = false;
     btn.disabled = false;
-    btn.textContent = 'Analyze this case';
+    btn.textContent = 'Run analysis';
     if (payload) {
       state.analysis = payload;
       renderAnalysis();
@@ -1290,7 +1323,6 @@ async function runDiagnosis() {
       try { msg = JSON.parse(event.data); } catch (_) { return; }
       if (msg.stage === 'error') {
         clearTimeout(guard);
-        setStatus(`Error: ${msg.detail || 'unknown'}`);
         finish(null, `Error: ${msg.detail || 'unknown'}`);
         return;
       }
@@ -1303,11 +1335,10 @@ async function runDiagnosis() {
       setStatus(msg.message || msg.stage);
     };
 
-    ws.onerror = () => { /* handled by onclose */ };
+    ws.onerror = () => { /* handled in onclose */ };
     ws.onclose = async () => {
       clearTimeout(guard);
       if (settled) return;
-      // Fall back to REST recompute
       setStatus('Stream closed — recomputing over HTTP…');
       try {
         const url = `/api/case/${encodeURIComponent(caseId)}/analysis?mode=${encodeURIComponent(state.mode)}&recompute=true&use_llm=${useLlm}`;
@@ -1321,14 +1352,12 @@ async function runDiagnosis() {
   } catch (err) {
     state.busy = false;
     btn.disabled = false;
-    btn.textContent = 'Analyze this case';
+    btn.textContent = 'Run analysis';
     setStatus(`Failed: ${err.message}`);
   }
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   Wiring
-   ═══════════════════════════════════════════════════════════════ */
+/* ═══════════════════ Wiring ═══════════════════ */
 $('search').addEventListener('input', (e) => {
   state.search = e.target.value.trim().toLowerCase();
   renderCaseList();
@@ -1351,7 +1380,7 @@ $('mode-select').addEventListener('change', (e) => {
 
 $('btn-run').addEventListener('click', runDiagnosis);
 
-/* Open a case directly via ?case=<case_id> */
+/* Deep link: ?case=<case_id> */
 (async function boot() {
   await loadCases();
   const requested = new URL(window.location).searchParams.get('case');

@@ -66,9 +66,16 @@ class TelemetryRAGRetriever:
         )
         self.trace_processor = TraceProcessor()
         self.fusion_engine = FusionEngine(config_path=config_path)
+        self._cached_run_id: str | None = None
+        self._cached_log_evidences: dict[str, LogEvidence] | None = None
+        self._cached_metric_evidence: MetricEvidence | None = None
+        self._cached_trace_evidence: TraceEvidence | None = None
 
     @observe_if_configured(name="logsage-log-processing")
     def _process_logs(self, snapshot: TelemetrySnapshot) -> dict[str, LogEvidence]:
+        if self._cached_run_id == snapshot.run_id and self._cached_log_evidences is not None:
+            return self._cached_log_evidences
+
         log_processor = LogSageProcessor()
         if snapshot.baseline and snapshot.baseline.logs:
             log_processor.miner.train_baseline_from_runs([snapshot.baseline.logs])
@@ -88,6 +95,8 @@ class TelemetryRAGRetriever:
                 "novel_templates": novel_count,
             },
         )
+        self._cached_run_id = snapshot.run_id
+        self._cached_log_evidences = log_evidences
         return log_evidences
 
     @observe_if_configured(name="metrics-anomaly-detection")
@@ -96,6 +105,9 @@ class TelemetryRAGRetriever:
     ) -> MetricEvidence | None:
         if mode not in ["logs-metrics", "fusion"]:
             return None
+        if self._cached_run_id == snapshot.run_id and self._cached_metric_evidence is not None:
+            return self._cached_metric_evidence
+
         ev = self.metrics_processor.process(
             incident_metrics=snapshot.metrics,
             baseline_metrics=snapshot.baseline_metrics,
@@ -109,6 +121,7 @@ class TelemetryRAGRetriever:
                 "has_latency_anomaly": ev.has_latency_anomaly,
             },
         )
+        self._cached_metric_evidence = ev
         return ev
 
     @observe_if_configured(name="trace-causal-analysis")
@@ -117,6 +130,9 @@ class TelemetryRAGRetriever:
     ) -> TraceEvidence | None:
         if mode not in ["logs-traces", "fusion"]:
             return None
+        if self._cached_run_id == snapshot.run_id and self._cached_trace_evidence is not None:
+            return self._cached_trace_evidence
+
         ev = self.trace_processor.process(
             incident_traces=snapshot.traces,
             baseline_traces=snapshot.baseline_traces,
@@ -130,6 +146,7 @@ class TelemetryRAGRetriever:
                 "culprit_service": ev.culprit_service,
             },
         )
+        self._cached_trace_evidence = ev
         return ev
 
     @observe_if_configured(name="cross-modal-fusion")
@@ -196,6 +213,12 @@ class TelemetryRAGRetriever:
         """
         Executes multi-modal retrieval across all telemetry signals in the snapshot.
         """
+        if self._cached_run_id != snapshot.run_id:
+            self._cached_run_id = snapshot.run_id
+            self._cached_log_evidences = None
+            self._cached_metric_evidence = None
+            self._cached_trace_evidence = None
+
         # 1. Log Retrieval (LogSage Drain3 + Asymmetric Context Expansion)
         log_evidences = self._process_logs(snapshot)
 

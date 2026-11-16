@@ -36,7 +36,9 @@ class DrainBaselineMiner:
     def train_on_lines(self, lines: list[str]) -> set[str]:
         """Ingests log lines and registers their template clusters."""
         new_templates = set()
-        for line in lines:
+        # Deduplicate identical consecutive or repeated baseline logs (e.g. heartbeat probes)
+        unique_lines = dict.fromkeys(lines)
+        for line in unique_lines:
             line_clean = line.strip()
             if not line_clean:
                 continue

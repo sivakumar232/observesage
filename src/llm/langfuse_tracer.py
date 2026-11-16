@@ -20,8 +20,18 @@ _logger = logging.getLogger(__name__)
 
 def is_langfuse_configured() -> bool:
     """Returns True if Langfuse public and secret keys are configured in the environment."""
+    if os.getenv("OBSERVASAGE_DISABLE_LANGFUSE", "").lower() in ("1", "true", "yes"):
+        return False
+    if os.getenv("LANGFUSE_ENABLED", "").lower() in ("0", "false", "no"):
+        return False
+
     pub = os.getenv("LANGFUSE_PUBLIC_KEY", "").strip()
     sec = os.getenv("LANGFUSE_SECRET_KEY", "").strip()
+
+    # Automatically map LANGFUSE_BASE_URL to LANGFUSE_HOST if missing
+    if "LANGFUSE_BASE_URL" in os.environ and "LANGFUSE_HOST" not in os.environ:
+        os.environ["LANGFUSE_HOST"] = os.environ["LANGFUSE_BASE_URL"]
+
     return bool(pub and sec and not pub.startswith("your_") and not sec.startswith("your_"))
 
 

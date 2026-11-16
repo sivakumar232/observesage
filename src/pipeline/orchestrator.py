@@ -618,7 +618,7 @@ class ObservaSagePipeline:
             console.print("[yellow]No complete tri-modal cases found matching filters.[/yellow]")
             return {m: [] for m in modes}
 
-        results_by_mode: dict[str, list[CaseScore]] = {}
+        results_by_mode: dict[str, list[CaseScore]] = {m: [] for m in modes}
         ablation_summaries: dict[str, dict] = {}
 
         with Progress(
@@ -629,48 +629,72 @@ class ObservaSagePipeline:
             TimeElapsedColumn(),
             console=console,
         ) as progress:
-            for mode in modes:
-                csv_name = f"ablation_{mode.replace('-', '_')}.csv"
-                csv_path = out_path / csv_name
+            task_ids = {mode: progress.add_task(f"[cyan]{mode}[/cyan]", total=len(cases)) for mode in modes}
+            csv_paths = {mode: out_path / f"ablation_{mode.replace('-', '_')}.csv" for mode in modes}
+            existing_maps: dict[str, dict[str, CaseScore]] = {}
 
+            for mode in modes:
+                csv_path = csv_paths[mode]
                 if resume:
-                    existing_map = self._load_existing_scores(csv_path)
+                    existing_maps[mode] = self._load_existing_scores(csv_path)
                 else:
                     if csv_path.exists():
                         csv_path.unlink()
-                    existing_map = {}
+                    existing_maps[mode] = {}
 
-                mode_scores: list[CaseScore] = []
-                task_id = progress.add_task(f"[cyan]{mode}[/cyan]", total=len(cases))
+            retriever = TelemetryRAGRetriever()
 
-                for case_meta in cases:
-                    cid = case_meta["case_id"]
+            for case_meta in cases:
+                cid = case_meta["case_id"]
+                cdir = case_meta["case_dir"]
+
+                # Determine which modes need to be computed for this case
+                modes_to_run: list[AblationMode] = []
+                for mode in modes:
                     art_exists = self.artifact_path(out_path, cid, mode).exists()
-                    if cid in existing_map and (not backfill_artifacts or art_exists):
-                        mode_scores.append(existing_map[cid])
-                        progress.advance(task_id)
-                        continue
+                    if cid in existing_maps[mode] and (not backfill_artifacts or art_exists):
+                        results_by_mode[mode].append(existing_maps[mode][cid])
+                        progress.advance(task_ids[mode])
+                    else:
+                        modes_to_run.append(mode)
 
+                if not modes_to_run:
+                    continue
+
+                # Load telemetry snapshot ONCE for this case, sharing across all needed modes
+                try:
+                    snapshot, gt_info = self.load_case(cdir)
+                except Exception as exc:  # noqa: BLE001
+                    _logger.error("Failed to load case %s: %s", cid, exc)
+                    for mode in modes_to_run:
+                        progress.advance(task_ids[mode])
+                    continue
+
+                # Execute each needed ablation mode reusing the snapshot and retriever evidence cache
+                for mode in modes_to_run:
                     try:
+                        rag_ctx = retriever.retrieve(snapshot, mode=mode)
                         _, score, artifact = self.run_case_full(
-                            case_dir=case_meta["case_dir"],
+                            case_dir=cdir,
                             mode=mode,
                             ground_truth_service=case_meta["fault_service"],
                             fault_type=case_meta["fault_type"],
+                            snapshot=snapshot,
+                            gt_info=gt_info,
+                            rag_ctx=rag_ctx,
                         )
-                        if cid in existing_map:
-                            # Backfill mode: preserve existing CSV score row, only write missing artifact
-                            mode_scores.append(existing_map[cid])
+                        if cid in existing_maps[mode]:
+                            results_by_mode[mode].append(existing_maps[mode][cid])
                         else:
-                            mode_scores.append(score)
-                            self._append_score_csv(csv_path, score)
+                            results_by_mode[mode].append(score)
+                            self._append_score_csv(csv_paths[mode], score)
                         self.save_artifact(artifact, out_path)
                     except Exception as exc:  # noqa: BLE001
                         _logger.error("Case %s (%s) failed: %s", cid, mode, exc)
-                    progress.advance(task_id)
+                    progress.advance(task_ids[mode])
 
-                results_by_mode[mode] = mode_scores
-                ablation_summaries[mode] = aggregate_scores(mode_scores)
+            for mode in modes:
+                ablation_summaries[mode] = aggregate_scores(results_by_mode[mode])
 
         if results_by_mode:
             suite_desc = ", ".join(suite_filter) if suite_filter else "All discovered suites"
@@ -715,7 +739,11 @@ def main() -> None:
     parser.add_argument("--backfill-artifacts", action="store_true", help="Generate missing JSON artifacts for cases already in CSVs")
     parser.add_argument("--strict-live", action="store_true", help="Require live Gemini API key")
     parser.add_argument("--no-llm", action="store_true", help="Run local Telemetry-RAG + Fusion without external LLM calls")
+    parser.add_argument("--no-langfuse", action="store_true", help="Disable Langfuse tracing for maximum local speed")
     args = parser.parse_args()
+
+    if args.no_langfuse:
+        os.environ["OBSERVASAGE_DISABLE_LANGFUSE"] = "1"
 
     pipeline = ObservaSagePipeline(
         cases_root=args.cases_root,

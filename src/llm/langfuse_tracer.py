@@ -9,8 +9,10 @@ Follows Langfuse best practices:
 
 from __future__ import annotations
 
+import inspect
 import logging
 import os
+from functools import wraps
 from typing import Any, Callable
 
 _logger = logging.getLogger(__name__)
@@ -48,19 +50,49 @@ def flush_langfuse() -> None:
 
 def observe_if_configured(**kwargs: Any) -> Callable:
     """
-    Decorator that applies langfuse.observe only when Langfuse credentials are configured.
-    When not configured, returns the original function directly with zero overhead and no warnings.
+    Decorator that applies langfuse.observe dynamically when Langfuse credentials are configured.
+    When unconfigured, executes directly with zero overhead, zero warnings, and no client initialization.
+    Supports both synchronous and asynchronous functions.
     """
-    if is_langfuse_configured():
-        try:
-            from langfuse import observe
-
-            return observe(**kwargs)
-        except Exception as exc:
-            _logger.debug("Failed to apply langfuse.observe: %s", exc)
 
     def decorator(fn: Callable) -> Callable:
-        return fn
+        lazy_observed: Callable | None = None
+
+        if inspect.iscoroutinefunction(fn):
+
+            @wraps(fn)
+            async def async_wrapper(*args: Any, **func_kwargs: Any) -> Any:
+                nonlocal lazy_observed
+                if is_langfuse_configured():
+                    if lazy_observed is None:
+                        try:
+                            from langfuse import observe
+
+                            lazy_observed = observe(**kwargs)(fn)
+                        except Exception as exc:
+                            _logger.debug("Failed to initialize langfuse.observe: %s", exc)
+                            lazy_observed = fn
+                    return await lazy_observed(*args, **func_kwargs)
+                return await fn(*args, **func_kwargs)
+
+            return async_wrapper
+
+        @wraps(fn)
+        def sync_wrapper(*args: Any, **func_kwargs: Any) -> Any:
+            nonlocal lazy_observed
+            if is_langfuse_configured():
+                if lazy_observed is None:
+                    try:
+                        from langfuse import observe
+
+                        lazy_observed = observe(**kwargs)(fn)
+                    except Exception as exc:
+                        _logger.debug("Failed to initialize langfuse.observe: %s", exc)
+                        lazy_observed = fn
+                return lazy_observed(*args, **func_kwargs)
+            return fn(*args, **func_kwargs)
+
+        return sync_wrapper
 
     return decorator
 

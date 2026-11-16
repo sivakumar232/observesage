@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from src.fusion import FusionEngine
+from src.llm.langfuse_tracer import observe_if_configured, record_span_details
 from src.llm.prompt import build_multimodal_prompt_with_breakdown, count_bpe_tokens
 from src.log_processor import LogSageProcessor
 from src.metrics_processor import MetricsProcessor
@@ -66,6 +67,127 @@ class TelemetryRAGRetriever:
         self.trace_processor = TraceProcessor()
         self.fusion_engine = FusionEngine(config_path=config_path)
 
+    @observe_if_configured(name="logsage-log-processing")
+    def _process_logs(self, snapshot: TelemetrySnapshot) -> dict[str, LogEvidence]:
+        log_processor = LogSageProcessor()
+        if snapshot.baseline and snapshot.baseline.logs:
+            log_processor.miner.train_baseline_from_runs([snapshot.baseline.logs])
+            log_processor.is_baseline_ready = True
+        else:
+            log_processor.load_or_train_baselines()
+
+        log_evidences = log_processor.process_all_logs(snapshot.logs)
+        snippets_count = sum(len(ev.snippets) for ev in log_evidences.values())
+        novel_count = sum(ev.novel_templates_count for ev in log_evidences.values())
+        record_span_details(
+            name="logsage-log-processing",
+            input_data={"total_services": len(snapshot.logs)},
+            output_data={
+                "services_with_evidence": len(log_evidences),
+                "total_snippets": snippets_count,
+                "novel_templates": novel_count,
+            },
+        )
+        return log_evidences
+
+    @observe_if_configured(name="metrics-anomaly-detection")
+    def _process_metrics(
+        self, snapshot: TelemetrySnapshot, mode: str
+    ) -> MetricEvidence | None:
+        if mode not in ["logs-metrics", "fusion"]:
+            return None
+        ev = self.metrics_processor.process(
+            incident_metrics=snapshot.metrics,
+            baseline_metrics=snapshot.baseline_metrics,
+        )
+        record_span_details(
+            name="metrics-anomaly-detection",
+            input_data={"series_count": len(snapshot.metrics)},
+            output_data={
+                "total_alerts": len(ev.alerts),
+                "has_oom_alert": ev.has_oom_alert,
+                "has_latency_anomaly": ev.has_latency_anomaly,
+            },
+        )
+        return ev
+
+    @observe_if_configured(name="trace-causal-analysis")
+    def _process_traces(
+        self, snapshot: TelemetrySnapshot, mode: str
+    ) -> TraceEvidence | None:
+        if mode not in ["logs-traces", "fusion"]:
+            return None
+        ev = self.trace_processor.process(
+            incident_traces=snapshot.traces,
+            baseline_traces=snapshot.baseline_traces,
+        )
+        record_span_details(
+            name="trace-causal-analysis",
+            input_data={"traces_count": len(snapshot.traces)},
+            output_data={
+                "error_spans": ev.error_spans_count,
+                "bottlenecks": ev.latency_bottlenecks_count,
+                "culprit_service": ev.culprit_service,
+            },
+        )
+        return ev
+
+    @observe_if_configured(name="cross-modal-fusion")
+    def _correlate_fusion(
+        self,
+        log_evidences: dict[str, LogEvidence],
+        metric_evidence: MetricEvidence | None,
+        trace_evidence: TraceEvidence | None,
+    ):
+        ranked_candidates, failure_cat, triangulation, initial_conf, fusion_debug = (
+            self.fusion_engine.correlate_with_debug(
+                log_evidences=log_evidences,
+                metric_evidence=metric_evidence,
+                trace_evidence=trace_evidence,
+            )
+        )
+        record_span_details(
+            name="cross-modal-fusion",
+            input_data={
+                "log_services": list(log_evidences.keys()),
+                "has_metric_evidence": metric_evidence is not None,
+                "has_trace_evidence": trace_evidence is not None,
+            },
+            output_data={
+                "ranked_candidates": ranked_candidates[:5],
+                "hypothesized_category": failure_cat.value,
+                "confidence": initial_conf,
+            },
+        )
+        return ranked_candidates, failure_cat, triangulation, initial_conf, fusion_debug
+
+    @observe_if_configured(name="rag-prompt-assembly")
+    def _assemble_prompt(
+        self,
+        snapshot: TelemetrySnapshot,
+        log_evidences: dict[str, LogEvidence],
+        metric_evidence: MetricEvidence | None,
+        trace_evidence: TraceEvidence | None,
+        mode: str,
+    ):
+        rag_prompt, section_tokens = build_multimodal_prompt_with_breakdown(
+            run_id=snapshot.run_id,
+            log_evidences=log_evidences,
+            metric_evidence=metric_evidence,
+            trace_evidence=trace_evidence,
+            mode=mode,
+            max_total_tokens=self.max_prompt_tokens,
+        )
+        record_span_details(
+            name="rag-prompt-assembly",
+            input_data={"mode": mode, "max_tokens": self.max_prompt_tokens},
+            output_data={
+                "section_tokens": section_tokens,
+                "prompt_characters": len(rag_prompt),
+            },
+        )
+        return rag_prompt, section_tokens
+
     def retrieve(
         self,
         snapshot: TelemetrySnapshot,
@@ -75,35 +197,17 @@ class TelemetryRAGRetriever:
         Executes multi-modal retrieval across all telemetry signals in the snapshot.
         """
         # 1. Log Retrieval (LogSage Drain3 + Asymmetric Context Expansion)
-        # Instantiate a fresh LogSageProcessor per case to prevent Drain3 cluster state bleeding across cases
-        log_processor = LogSageProcessor()
-        if snapshot.baseline and snapshot.baseline.logs:
-            log_processor.miner.train_baseline_from_runs([snapshot.baseline.logs])
-            log_processor.is_baseline_ready = True
-        else:
-            log_processor.load_or_train_baselines()
-
-        log_evidences = log_processor.process_all_logs(snapshot.logs)
+        log_evidences = self._process_logs(snapshot)
 
         # 2. Metric Retrieval (Z-score spike detection & memory slope)
-        metric_evidence: MetricEvidence | None = None
-        if mode in ["logs-metrics", "fusion"]:
-            metric_evidence = self.metrics_processor.process(
-                incident_metrics=snapshot.metrics,
-                baseline_metrics=snapshot.baseline_metrics,
-            )
+        metric_evidence = self._process_metrics(snapshot, mode)
 
         # 3. Trace Retrieval (Jaeger DAG & DFS leaf culprit)
-        trace_evidence: TraceEvidence | None = None
-        if mode in ["logs-traces", "fusion"]:
-            trace_evidence = self.trace_processor.process(
-                incident_traces=snapshot.traces,
-                baseline_traces=snapshot.baseline_traces,
-            )
+        trace_evidence = self._process_traces(snapshot, mode)
 
         # 4. Multi-Signal Evidence Triangulation & Candidate Scoring
         ranked_candidates, failure_cat, triangulation, initial_conf, fusion_debug = (
-            self.fusion_engine.correlate_with_debug(
+            self._correlate_fusion(
                 log_evidences=log_evidences,
                 metric_evidence=metric_evidence,
                 trace_evidence=trace_evidence,
@@ -111,13 +215,12 @@ class TelemetryRAGRetriever:
         )
 
         # 5. RAG Prompt Assembly with Strict Token Budget Guarantee
-        rag_prompt, section_tokens = build_multimodal_prompt_with_breakdown(
-            run_id=snapshot.run_id,
+        rag_prompt, section_tokens = self._assemble_prompt(
+            snapshot=snapshot,
             log_evidences=log_evidences,
             metric_evidence=metric_evidence,
             trace_evidence=trace_evidence,
             mode=mode,
-            max_total_tokens=self.max_prompt_tokens,
         )
 
         token_count = section_tokens.get("total") or count_bpe_tokens(rag_prompt)

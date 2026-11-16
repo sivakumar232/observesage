@@ -153,9 +153,23 @@ class ObservaSagePipeline:
             discovered = discovered[: max(0, limit)]
         return discovered
 
+    @observe_if_configured(name="telemetry-ingestion")
     def load_case(self, case_dir: Path | str) -> tuple[TelemetrySnapshot, dict[str, Any]]:
         """Stage 1: Converts a raw RCAEval parquet case directory into a TelemetrySnapshot."""
-        return self.adapter.convert_case(Path(case_dir))
+        snapshot, gt = self.adapter.convert_case(Path(case_dir))
+        record_span_details(
+            name="telemetry-ingestion",
+            input_data={"case_dir": str(case_dir)},
+            output_data={
+                "run_id": snapshot.run_id,
+                "log_services_count": len(snapshot.logs),
+                "metric_series_count": len(snapshot.metrics),
+                "traces_count": len(snapshot.traces),
+                "ground_truth_service": gt.get("ground_truth_service"),
+                "ground_truth_fault_type": gt.get("ground_truth_fault_type"),
+            },
+        )
+        return snapshot, gt
 
     @staticmethod
     @observe_if_configured(as_type="retriever", name="telemetry-retrieval")
@@ -179,6 +193,7 @@ class ObservaSagePipeline:
         )
         return ctx
 
+    @observe_if_configured(name="diagnose-decision")
     def diagnose_context(
         self,
         snapshot: TelemetrySnapshot,
@@ -196,28 +211,78 @@ class ObservaSagePipeline:
             )
             if not report.prompt_tokens_used:
                 report.prompt_tokens_used = rag_ctx.token_count
-            return report, "LIVE_LLM", None
+            engine_type = "LIVE_LLM"
+            reason = None
+        else:
+            if self.strict_live:
+                raise RuntimeError("Strict live evaluation requested, but GEMINI_API_KEY is not configured.")
 
-        if self.strict_live:
-            raise RuntimeError("Strict live evaluation requested, but GEMINI_API_KEY is not configured.")
+            top_svc = rag_ctx.candidate_services[0] if rag_ctx.candidate_services else "unknown"
+            report = RCAReport(
+                run_id=snapshot.run_id,
+                scenario=rag_ctx.scenario,
+                root_cause_service=top_svc,
+                culprit_services=rag_ctx.candidate_services[:3] if rag_ctx.candidate_services else [top_svc],
+                failure_category=rag_ctx.hypothesized_category,
+                confidence_score=rag_ctx.confidence,
+                root_cause_summary=(
+                    f"Telemetry-RAG localized root cause to '{top_svc}' "
+                    f"failing under {rag_ctx.hypothesized_category.value}."
+                ),
+                evidence_triangulation=rag_ctx.triangulation,
+                prompt_tokens_used=rag_ctx.token_count,
+            )
+            reason = "LLM disabled (--no-llm)" if not self.use_llm else "GEMINI_API_KEY not configured"
+            engine_type = "TELEMETRY_RAG_LOCAL"
 
-        top_svc = rag_ctx.candidate_services[0] if rag_ctx.candidate_services else "unknown"
-        report = RCAReport(
-            run_id=snapshot.run_id,
-            scenario=rag_ctx.scenario,
-            root_cause_service=top_svc,
-            culprit_services=rag_ctx.candidate_services[:3] if rag_ctx.candidate_services else [top_svc],
-            failure_category=rag_ctx.hypothesized_category,
-            confidence_score=rag_ctx.confidence,
-            root_cause_summary=(
-                f"Telemetry-RAG localized root cause to '{top_svc}' "
-                f"failing under {rag_ctx.hypothesized_category.value}."
-            ),
-            evidence_triangulation=rag_ctx.triangulation,
-            prompt_tokens_used=rag_ctx.token_count,
+        record_span_details(
+            name="diagnose-decision",
+            input_data={"run_id": snapshot.run_id, "use_llm": self.use_llm, "engine_type": engine_type},
+            output_data={
+                "engine_type": engine_type,
+                "fallback_reason": reason,
+                "predicted_service": report.root_cause_service,
+                "predicted_category": report.failure_category.value if hasattr(report.failure_category, "value") else str(report.failure_category),
+                "confidence": report.confidence_score,
+            },
         )
-        reason = "LLM disabled (--no-llm)" if not self.use_llm else "GEMINI_API_KEY not configured"
-        return report, "TELEMETRY_RAG_LOCAL", reason
+        return report, engine_type, reason
+
+    @staticmethod
+    @observe_if_configured(name="rca-evaluation-scoring")
+    def score_case(
+        case_id: str,
+        ground_truth_service: str,
+        ground_truth_fault: str,
+        report: RCAReport,
+        duration_ms: float = 0.0,
+        engine_type: str = "LIVE_LLM",
+    ) -> CaseScore:
+        """Stage 4: Evaluates diagnostic report against ground truth labels and logs metrics."""
+        score = score_single_case(
+            case_id=case_id,
+            ground_truth_service=ground_truth_service,
+            ground_truth_fault=ground_truth_fault,
+            report=report,
+            duration_ms=duration_ms,
+            engine_type=engine_type,
+        )
+        record_span_details(
+            name="rca-evaluation-scoring",
+            input_data={
+                "case_id": case_id,
+                "ground_truth_service": ground_truth_service,
+                "ground_truth_fault": ground_truth_fault,
+                "predicted_service": report.root_cause_service,
+            },
+            output_data={
+                "top1_hit": score.top1_hit,
+                "top3_hit": score.top3_hit,
+                "mrr": score.mrr,
+                "fault_match": score.fault_match,
+            },
+        )
+        return score
 
     @staticmethod
     def build_artifact(
@@ -427,7 +492,7 @@ class ObservaSagePipeline:
         # Stage 4: Score
         t3 = time.perf_counter()
         elapsed_ms = (time.perf_counter() - t_total) * 1000.0
-        score = score_single_case(
+        score = self.score_case(
             case_id=case_path.name,
             ground_truth_service=gt_service,
             ground_truth_fault=gt_fault,

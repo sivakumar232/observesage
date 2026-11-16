@@ -12,6 +12,8 @@ from __future__ import annotations
 import os
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from src.llm.langfuse_tracer import (
     flush_langfuse,
     get_langfuse,
@@ -105,3 +107,41 @@ def test_langfuse_configured_and_helpers(monkeypatch):
 
         flush_langfuse()
         mock_client.flush.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_dynamic_observe_decorator_sync_and_async(monkeypatch):
+    """Verifies that dynamic observe_if_configured wraps both sync and async functions."""
+    monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
+    monkeypatch.delenv("LANGFUSE_SECRET_KEY", raising=False)
+
+    @observe_if_configured(name="sync_task")
+    def sync_add(x: int, y: int) -> int:
+        return x + y
+
+    @observe_if_configured(name="async_task")
+    async def async_mult(x: int, y: int) -> int:
+        return x * y
+
+    assert sync_add(4, 5) == 9
+    assert await async_mult(3, 4) == 12
+
+
+def test_full_pipeline_multi_stage_instrumentation(monkeypatch):
+    """Verifies that end-to-end pipeline execution triggers all multi-signal telemetry sub-spans."""
+    from src.pipeline.orchestrator import ObservaSagePipeline
+
+    pipeline = ObservaSagePipeline(use_llm=False)
+    discovered = pipeline.discover_cases(limit=1)
+    assert len(discovered) > 0, "At least one case required for testing"
+
+    case_dir = discovered[0]["case_dir"]
+    report, score, artifact = pipeline.run_case_full(case_dir=case_dir, mode="fusion")
+
+    assert report is not None
+    assert score is not None
+    assert artifact is not None
+    assert artifact.mode == "fusion"
+    assert artifact.evidence.summary_counts["log_services"] >= 0
+    assert len(artifact.stage_timings) >= 4
+

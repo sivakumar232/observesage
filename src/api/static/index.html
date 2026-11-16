@@ -639,6 +639,98 @@
   .graph-callees { color: var(--muted); word-break: break-word; }
 
   .foot { font-size: var(--fs-small); color: var(--muted); text-align: center; padding-top: 8px; }
+
+  /* ── Pre-run state: one block, not five placeholders ───────── */
+  .prerun {
+    border: 1px solid var(--line);
+    padding: 28px;
+    margin-bottom: 60px;
+    max-width: 640px;
+  }
+  .prerun-text {
+    font-size: var(--fs-body);
+    line-height: 1.65;
+    color: var(--muted);
+    margin: 10px 0 22px;
+  }
+
+  /* ── Live progress ─────────────────────────────────────────── */
+  .progress { margin-bottom: 60px; }
+
+  .prog-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .prog-elapsed {
+    font-family: var(--mono);
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .prog-steps { margin: 16px 0 18px; }
+
+  /* Monochrome pulse so a long step still looks alive */
+  @keyframes prog-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+  @media (prefers-reduced-motion: reduce) {
+    .prog-step.active .prog-mark { animation: none !important; }
+  }
+
+  .prog-step {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
+    font-size: var(--fs-body);
+    color: var(--muted-2);
+  }
+  .prog-step:first-child { border-top: none; }
+
+  .prog-mark {
+    font-family: var(--mono);
+    font-size: var(--fs-small);
+    font-weight: 700;
+    width: 16px;
+    flex: 0 0 16px;
+    color: var(--muted-2);
+  }
+  .prog-name {
+    font-family: var(--mono);
+    font-size: var(--fs-small);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .prog-detail { margin-left: auto; font-size: var(--fs-small); text-align: right; }
+
+  .prog-step.active { color: var(--ink); }
+  .prog-step.active .prog-mark { color: var(--ink); animation: prog-pulse 1.5s ease-in-out infinite; }
+  .prog-step.active .prog-name { color: var(--ink); }
+  .prog-step.active .prog-detail { color: var(--muted); }
+
+  .prog-step.done { color: var(--ink); }
+  .prog-step.done .prog-mark { color: var(--ink); }
+  .prog-step.done .prog-name { color: var(--ink); }
+  .prog-step.done .prog-detail { color: var(--muted); }
+
+  .prog-step.failed .prog-mark { color: var(--ink); }
+  .prog-step.failed { color: var(--ink); font-weight: 600; }
+
+  .prog-track {
+    height: 8px;
+    border: 1px solid var(--ink);
+    background: var(--paper);
+    overflow: hidden;
+  }
+  .prog-fill { height: 100%; background: var(--ink); transition: width 240ms linear; }
+
+  .prog-msg {
+    font-family: var(--mono);
+    font-size: var(--fs-small);
+    color: var(--muted);
+    margin-top: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
 </style>
 </head>
 <body>
@@ -701,8 +793,8 @@
 
   <div class="wrap" id="workbench" hidden>
 
-    <!-- Conclusion -->
-    <div class="answer" id="answer-bar"></div>
+    <!-- Conclusion — only once a result exists -->
+    <div class="answer" id="answer-bar" hidden></div>
 
     <!-- 01 -->
     <section>
@@ -715,8 +807,33 @@
       <p class="hint" id="case-hint"></p>
     </section>
 
+    <!-- Single pre-run state, instead of a placeholder per section -->
+    <div class="prerun" id="prerun" hidden>
+      <span class="label">Not analyzed yet</span>
+      <p class="prerun-text">
+        This case has telemetry on disk but no diagnosis has been produced from it.
+        Running the analysis will read the logs, metrics and traces, build the prompt
+        for the model, and score the services it suspects.
+      </p>
+      <button class="btn" id="btn-prerun">Run analysis</button>
+    </div>
+
+    <!-- Live progress, streamed while the pipeline runs -->
+    <div class="progress" id="progress" hidden>
+      <div class="prog-head">
+        <span class="label">Working</span>
+        <span class="prog-elapsed" id="prog-elapsed"></span>
+      </div>
+      <div class="prog-steps" id="prog-steps"></div>
+      <div class="prog-track"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+      <p class="prog-msg" id="prog-msg"></p>
+    </div>
+
+    <!-- Results -->
+    <div id="results" hidden>
+
     <!-- 02 -->
-    <section>
+    <section id="sec-02">
       <div class="sec-head">
         <span class="sec-num">02</span>
         <span class="sec-title">What the telemetry showed</span>
@@ -760,7 +877,7 @@
     </section>
 
     <!-- 03 -->
-    <section>
+    <section id="sec-03">
       <div class="sec-head">
         <span class="sec-num">03</span>
         <span class="sec-title">The prompt we sent</span>
@@ -770,7 +887,7 @@
     </section>
 
     <!-- 04 -->
-    <section>
+    <section id="sec-04">
       <div class="sec-head">
         <span class="sec-num">04</span>
         <span class="sec-title">The model's answer</span>
@@ -780,7 +897,7 @@
     </section>
 
     <!-- 05 -->
-    <section>
+    <section id="sec-05">
       <div class="sec-head">
         <span class="sec-num">05</span>
         <span class="sec-title">The verdict</span>
@@ -790,6 +907,7 @@
     </section>
 
     <div class="foot" id="run-info"></div>
+    </div><!-- /#results -->
   </div>
 </main>
 
@@ -918,6 +1036,10 @@ async function selectCase(caseId) {
   $('workbench').hidden = false;
   $('btn-run').disabled = false;
   $('tb-case').textContent = caseId;
+  stopTimer();
+  showProgress(false);
+  showResults(false);
+  showPrerun(false);
   setStatus('Loading…');
 
   try {
@@ -967,24 +1089,108 @@ function renderCaseMeta() {
 }
 
 /* ═══════════════════ Artifact render ═══════════════════ */
+function showPrerun(on) { $('prerun').hidden = !on; }
+function showResults(on) {
+  $('results').hidden = !on;
+  $('answer-bar').hidden = !on;
+}
+function showProgress(on) { $('progress').hidden = !on; }
+
+/* Stages mirror the WebSocket stage names emitted by the pipeline. */
+const STAGES = [
+  { key: 'ingesting',  name: 'Read telemetry',   hint: 'parquet → snapshot' },
+  { key: 'retrieving', name: 'Extract evidence', hint: 'logs · metrics · traces' },
+  { key: 'fusing',     name: 'Fuse signals',     hint: 'rank candidates' },
+  { key: 'complete',   name: 'Score & report',   hint: 'grade the answer' },
+];
+
+function resetProgress() {
+  $('prog-steps').innerHTML = STAGES.map((s) => `
+    <div class="prog-step">
+      <span class="prog-mark">○</span>
+      <span class="prog-name">${esc(s.name)}</span>
+      <span class="prog-detail">${esc(s.hint)}</span>
+    </div>`).join('');
+  $('prog-fill').style.width = '0%';
+  $('prog-msg').textContent = 'Starting…';
+  $('prog-elapsed').textContent = '';
+}
+
+/* Some stages take a minute or more, so show that time is passing. */
+let _runTimer = null;
+let _runStart = 0;
+
+function startTimer() {
+  stopTimer();
+  _runStart = Date.now();
+  const tick = () => {
+    const s = Math.floor((Date.now() - _runStart) / 1000);
+    $('prog-elapsed').textContent = `${s}s elapsed`;
+  };
+  tick();
+  _runTimer = setInterval(tick, 1000);
+}
+
+function stopTimer() {
+  if (_runTimer) { clearInterval(_runTimer); _runTimer = null; }
+}
+
+function setProgress(stageKey, message, pct) {
+  const idx = STAGES.findIndex((s) => s.key === stageKey);
+  const steps = $('prog-steps').querySelectorAll('.prog-step');
+  steps.forEach((el, i) => {
+    el.classList.remove('active', 'done', 'failed');
+    const mark = el.querySelector('.prog-mark');
+    if (idx < 0) { mark.textContent = '○'; return; }
+    if (i < idx) { el.classList.add('done'); mark.textContent = '✓'; }
+    else if (i === idx) { el.classList.add('active'); mark.textContent = '●'; }
+    else { mark.textContent = '○'; }
+  });
+  if (pct != null) $('prog-fill').style.width = Math.max(0, Math.min(100, pct)) + '%';
+  if (message) $('prog-msg').textContent = message;
+}
+
+function finishProgress() {
+  $('prog-steps').querySelectorAll('.prog-step').forEach((el) => {
+    el.classList.remove('active');
+    el.classList.add('done');
+    el.querySelector('.prog-mark').textContent = '✓';
+  });
+  $('prog-fill').style.width = '100%';
+}
+
+function failProgress(detail) {
+  const active = $('prog-steps').querySelector('.prog-step.active');
+  if (active) {
+    active.classList.remove('active');
+    active.classList.add('failed');
+    active.querySelector('.prog-mark').textContent = '✗';
+  }
+  $('prog-msg').textContent = detail || 'Failed';
+}
+
 function renderAnalysis() {
   const a = state.analysis;
+  const hasResult = !!a && (a.found !== false) && (a.has_artifact ? !!a.artifact : (!!a.score || a.found === true));
 
-  if (!a || !a.found) {
-    $('answer-bar').innerHTML = `
-      <div>
-        <span class="label">Status</span>
-        <span class="answer-value small">Not analyzed</span>
-      </div>
-      <div class="answer-verdict">No result</div>`;
-    clearSections('Press “Run analysis” in the bar above to process this case.');
+  if (!hasResult) {
+    showResults(false);
+    showProgress(false);
+    showPrerun(true);
     return;
   }
 
+  showPrerun(false);
+  showProgress(false);
+  showResults(true);
+
+  // CSV-only summary: no full evidence trail to show.
   if (!a.has_artifact || !a.artifact) {
     renderSummaryOnly(a);
     return;
   }
+
+  ['sec-02', 'sec-03', 'sec-04', 'sec-05'].forEach((id) => { $(id).hidden = false; });
 
   const art = a.artifact;
   const report = a.report || art.report || {};
@@ -998,18 +1204,12 @@ function renderAnalysis() {
   renderRunInfo(art);
 }
 
-function clearSections(msg) {
-  ['log-body', 'metric-body', 'trace-body', 'prompt-body', 'report-body', 'verdict-body']
-    .forEach((id) => { $(id).innerHTML = `<p class="empty-note">${esc(msg)}</p>`; });
-  ['log-count', 'metric-count', 'trace-count'].forEach((id) => { $(id).textContent = '—'; });
-  $('prompt-note').textContent = '';
-  $('report-note').textContent = '';
-  $('verdict-note').textContent = '';
-  $('run-info').textContent = '';
-}
-
 function renderSummaryOnly(a) {
   const s = a.score || {};
+  // Evidence sections do not exist for a CSV-only summary.
+  ['sec-02', 'sec-03', 'sec-04'].forEach((id) => { $(id).hidden = true; });
+  $('sec-05').hidden = false;
+
   $('answer-bar').innerHTML = `
     <div class="answer-primary">
       <div>
@@ -1032,8 +1232,15 @@ function renderSummaryOnly(a) {
         <span class="answer-value small">${s.confidence != null ? Math.round(s.confidence * 100) + '%' : '—'}</span>
       </div>
     </div>`;
-  clearSections('Only the saved score is available for this case. Run the analysis to rebuild the full evidence trail.');
-  $('verdict-body').innerHTML = scoreTable([s]);
+
+  $('verdict-note').textContent = s.top1_hit ? 'correct' : 'incorrect';
+  $('verdict-body').innerHTML = `
+    <p class="hint" style="margin-top:0">
+      Only the saved score exists for this case — the detailed evidence was never stored.
+      Run the analysis to rebuild the full trail.
+    </p>
+    ${scoreTable([s])}`;
+  $('run-info').textContent = '';
 }
 
 function renderAnswerBar(report, score) {
@@ -1286,22 +1493,53 @@ async function runDiagnosis() {
   if (!state.selected || state.busy) return;
   state.busy = true;
   const btn = $('btn-run');
+  const pre = $('btn-prerun');
   btn.disabled = true;
   btn.textContent = 'Running…';
+  if (pre) pre.disabled = true;
 
   const useLlm = $('use-llm').checked;
   const caseId = state.selected;
   let settled = false;
 
+  // Show the work as it happens, not a static "Running…" label.
+  showResults(false);
+  showPrerun(false);
+  showProgress(true);
+  resetProgress();
+  startTimer();
+  setStatus('Starting…');
+
   const finish = (payload, note) => {
     if (settled) return;
     settled = true;
     state.busy = false;
+    stopTimer();
     btn.disabled = false;
     btn.textContent = 'Run analysis';
+    if (pre) pre.disabled = false;
     if (payload) {
+      if (payload.found === undefined && (payload.has_artifact || payload.artifact || payload.score)) {
+        payload.found = true;
+      }
       state.analysis = payload;
       renderAnalysis();
+
+      const caseItem = state.cases.find((c) => c.case_id === caseId);
+      if (caseItem && (payload.score || (payload.artifact && payload.artifact.evaluation))) {
+        const sc = payload.score || payload.artifact.evaluation;
+        caseItem.scored = true;
+        caseItem.top1_hit = sc.top1_hit;
+        caseItem.top3_hit = sc.top3_hit;
+        caseItem.predicted_service = sc.predicted_service;
+        caseItem.has_artifact = true;
+        renderCaseList();
+      }
+      // Bring the answer into view instead of leaving the user mid-page.
+      try { $('main').scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {}
+    } else {
+      showProgress(false);
+      showPrerun(true);
     }
     setStatus(note);
   };
@@ -1321,17 +1559,24 @@ async function runDiagnosis() {
     ws.onmessage = (event) => {
       let msg;
       try { msg = JSON.parse(event.data); } catch (_) { return; }
+
       if (msg.stage === 'error') {
         clearTimeout(guard);
+        failProgress(msg.detail || 'Failed');
         finish(null, `Error: ${msg.detail || 'unknown'}`);
         return;
       }
+
       if (msg.stage === 'complete') {
         clearTimeout(guard);
+        setProgress('complete', 'Diagnosis complete.', 100);
+        finishProgress();
         finish(msg, 'Analysis complete');
         try { ws.close(); } catch (_) {}
         return;
       }
+
+      setProgress(msg.stage, msg.message, msg.progress);
       setStatus(msg.message || msg.stage);
     };
 
@@ -1339,20 +1584,27 @@ async function runDiagnosis() {
     ws.onclose = async () => {
       clearTimeout(guard);
       if (settled) return;
-      setStatus('Stream closed — recomputing over HTTP…');
+      setProgress('fusing', 'Stream closed — recomputing over HTTP…', 90);
       try {
         const url = `/api/case/${encodeURIComponent(caseId)}/analysis?mode=${encodeURIComponent(state.mode)}&recompute=true&use_llm=${useLlm}`;
         const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        finish(await res.json(), 'Analysis complete (HTTP fallback)');
+        const payload = await res.json();
+        finishProgress();
+        finish(payload, 'Analysis complete (HTTP fallback)');
       } catch (err) {
+        failProgress(err.message);
         finish(null, `Failed: ${err.message}`);
       }
     };
   } catch (err) {
     state.busy = false;
+    stopTimer();
     btn.disabled = false;
     btn.textContent = 'Run analysis';
+    if (pre) pre.disabled = false;
+    showProgress(false);
+    showPrerun(true);
     setStatus(`Failed: ${err.message}`);
   }
 }
@@ -1379,13 +1631,16 @@ $('mode-select').addEventListener('change', (e) => {
 });
 
 $('btn-run').addEventListener('click', runDiagnosis);
+$('btn-prerun').addEventListener('click', runDiagnosis);
 
-/* Deep link: ?case=<case_id> */
+/* Deep link: ?case=<case_id>  — add &autorun=1 to run it straight away */
 (async function boot() {
   await loadCases();
-  const requested = new URL(window.location).searchParams.get('case');
+  const params = new URL(window.location).searchParams;
+  const requested = params.get('case');
   if (requested && state.cases.some((c) => c.case_id === requested)) {
-    selectCase(requested);
+    await selectCase(requested);
+    if (params.get('autorun') === '1') runDiagnosis();
   }
 })();
 </script>

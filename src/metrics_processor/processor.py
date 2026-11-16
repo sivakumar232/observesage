@@ -117,6 +117,19 @@ def compute_median_and_mad(values: list[float]) -> tuple[float, float]:
     return med, mad
 
 
+# Dispersion below this is treated as "no measurable variance" for a baseline window.
+_ZERO_DISPERSION = 1e-12
+
+# Upper bound on any z-like score, purely a sanity guard against absurd values
+# from near-zero-variance inputs. Real spikes (e.g. 165σ) stay distinguishable.
+_Z_SCORE_CAP = 100.0
+
+# When σ is usable, a MAD that is far smaller than σ indicates tied/quantized
+# data (common for integer counters). Flooring MAD at this fraction of σ keeps
+# the robust z-score from exploding while preserving its non-parametric intent.
+_MAD_FLOOR_FRACTION_OF_STD = 0.10
+
+
 def compute_adaptive_threshold(b_mean: float, b_std: float, default_threshold: float = 3.0) -> float:
     """
     Dynamically computes an adaptive anomaly threshold based on the baseline coefficient of variation (CV).
@@ -217,14 +230,37 @@ class MetricsProcessor:
             # Peak divergence from baseline
             peak_val = max(vals, key=lambda v: abs(v - b_mean))
 
-            # Effective standard deviation and MAD (avoid division by zero)
-            eps = max(1e-6, abs(b_mean) * 1e-4) if b_mean != 0 else 1e-4
-            eff_std = max(b_std, eps)
-            eff_mad = max(b_mad, eps)
+            # ── Dispersion guards ─────────────────────────────────────────────
+            # A z-score is only defined when the baseline has measurable spread.
+            # Flat baselines (σ = MAD = 0) are common for gauge-style counters
+            # such as *_socket. Dividing by an epsilon floor manufactured scores
+            # like z=+5000 from a 4.0→6.0 change, which drove bogus CRITICAL
+            # severity tiers and inflated confidence.
+            std_ok = b_std > _ZERO_DISPERSION
+            mad_ok = b_mad > _ZERO_DISPERSION
+            deviation = peak_val - b_mean
 
-            z_score = (peak_val - b_mean) / eff_std
-            # Non-parametric robust z-score: 0.6745 * (x - median) / MAD
-            robust_z = 0.6745 * (peak_val - b_med) / eff_mad
+            if not std_ok and not mad_ok:
+                # No usable variance: score the *relative* change on a bounded scale
+                # instead of fabricating a z-score from a division by epsilon.
+                denom = max(abs(b_mean), abs(peak_val), 1e-9)
+                rel_change = abs(deviation) / denom
+                magnitude = min(_Z_SCORE_CAP, 2.0 * rel_change * self.z_threshold)
+                z_score = math.copysign(magnitude, deviation) if deviation else 0.0
+                robust_z = z_score
+            else:
+                z_score = (deviation / b_std) if std_ok else 0.0
+                if mad_ok:
+                    mad_floor = _MAD_FLOOR_FRACTION_OF_STD * b_std / 1.4826 if std_ok else 0.0
+                    eff_mad = max(b_mad, mad_floor)
+                    robust_z = 0.6745 * (peak_val - b_med) / eff_mad
+                else:
+                    robust_z = z_score
+
+            # Bound both scores so degenerate inputs cannot inject absurd values
+            # (previously robust_z reached 67174) into severity and confidence.
+            z_score = max(-_Z_SCORE_CAP, min(_Z_SCORE_CAP, z_score))
+            robust_z = max(-_Z_SCORE_CAP, min(_Z_SCORE_CAP, robust_z))
             abs_z = abs(z_score)
             abs_robust_z = abs(robust_z)
 

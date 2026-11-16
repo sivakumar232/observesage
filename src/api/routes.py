@@ -18,7 +18,10 @@ from src.pipeline.orchestrator import ALL_MODES, AblationMode, ObservaSagePipeli
 from src.schemas import CaseAnalysisArtifact, classify_error_bucket
 
 router = APIRouter(prefix="/api", tags=["ObservaSage"])
-_db_store = PostgresStore()
+try:
+    _db_store: PostgresStore | None = PostgresStore()
+except Exception:
+    _db_store = None
 
 _FAULT_LABEL: dict[str, str] = {
     "cpu": "CPU Stress",
@@ -28,6 +31,11 @@ _FAULT_LABEL: dict[str, str] = {
     "socket": "Socket Congestion",
     "socket-connection": "Socket Congestion",
     "disk": "Disk I/O",
+    "f1": "Pod Failure / Crash",
+    "f2": "Network Delay",
+    "f3": "Packet Loss",
+    "f4": "CPU Stress",
+    "f5": "Memory Pressure",
 }
 
 
@@ -92,6 +100,40 @@ def _csv_row_to_score_dict(row: dict[str, str]) -> dict[str, Any]:
     }
 
 
+# Parsing a multi-MB artifact JSON for every case on every /api/cases call
+# would be ruinous once artifacts exist for the whole suite, so memoise the
+# derived score against the file's identity.
+_derived_score_cache: dict[tuple[str, int, int], dict[str, Any] | None] = {}
+
+
+def _score_from_artifact(
+    results_dir: Path, case_id: str, mode: str
+) -> dict[str, Any] | None:
+    """Score a case from its stored artifact when it has no ablation CSV row.
+
+    The artifact already carries a graded EvaluationRecord, so a case analyzed
+    outside the ablation run is genuinely scored — its score was just never
+    written to the CSV. Treating those as untested hid real verdicts.
+    """
+    try:
+        path = ObservaSagePipeline.artifact_path(results_dir, case_id, mode)
+        stat = path.stat()
+    except OSError:
+        return None
+
+    key = (str(path), stat.st_mtime_ns, stat.st_size)
+    if key in _derived_score_cache:
+        return _derived_score_cache[key]
+
+    try:
+        artifact = ObservaSagePipeline.load_artifact(results_dir, case_id, mode)
+        score = artifact.evaluation.model_dump(mode="json") if artifact else None
+    except Exception:
+        score = None
+    _derived_score_cache[key] = score
+    return score
+
+
 def artifact_to_api_payload(artifact: CaseAnalysisArtifact) -> dict[str, Any]:
     """Canonical API response shape shared by REST and WebSocket endpoints."""
     dep_graph = (
@@ -100,6 +142,7 @@ def artifact_to_api_payload(artifact: CaseAnalysisArtifact) -> dict[str, Any]:
         else {}
     )
     return {
+        "found": True,
         "case_id": artifact.case_id,
         "mode": artifact.mode,
         "cached": artifact.source == "cache",
@@ -179,8 +222,11 @@ def list_cases(
         sc = score_rows.get(cid)
         entry: dict[str, Any] = {**c}
         entry["has_artifact"] = ObservaSagePipeline.artifact_path(results_dir, cid, mode).exists()
-        if sc:
-            parsed = _csv_row_to_score_dict(sc)
+        # Prefer the ablation CSV, but fall back to the artifact's own graded
+        # evaluation so cases analyzed outside that run are not shown as
+        # untested when in fact they have a verdict.
+        parsed = _csv_row_to_score_dict(sc) if sc else _score_from_artifact(results_dir, cid, mode)
+        if parsed:
             entry["scored"] = True
             entry["top1_hit"] = parsed["top1_hit"]
             entry["top3_hit"] = parsed["top3_hit"]
@@ -243,9 +289,10 @@ def get_case_analysis(
     if not recompute:
         # Check PostgreSQL first, then disk cache
         try:
-            db_art = _db_store.load_artifact(case_id, mode)
-            if db_art is not None:
-                return {"found": True, **artifact_to_api_payload(db_art)}
+            if _db_store is not None:
+                db_art = _db_store.load_artifact(case_id, mode)
+                if db_art is not None:
+                    return {"found": True, **artifact_to_api_payload(db_art)}
         except Exception:
             pass
 

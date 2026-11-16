@@ -13,8 +13,12 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any, Generator, Literal
 
-import psycopg
-from psycopg.rows import dict_row
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+except ImportError:
+    psycopg = None  # type: ignore[assignment]
+    dict_row = None  # type: ignore[assignment]
 
 from src.schemas.artifact import CaseAnalysisArtifact
 from src.schemas.rca_report import RCAReport
@@ -39,7 +43,9 @@ class PostgresStore:
         self.db_url = db_url or get_db_url()
 
     @contextmanager
-    def get_connection(self) -> Generator[psycopg.Connection, None, None]:
+    def get_connection(self) -> Generator[Any, None, None]:
+        if psycopg is None:
+            raise RuntimeError("psycopg is not installed. PostgreSQL features are unavailable.")
         conn = psycopg.connect(self.db_url, row_factory=dict_row)
         try:
             yield conn

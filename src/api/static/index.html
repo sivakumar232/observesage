@@ -244,6 +244,22 @@
   }
   .btn:hover:not(:disabled) { background: #2a2a2a; border-color: #2a2a2a; }
   .btn:disabled { background: var(--surface-2); color: var(--muted-2); border-color: var(--line); cursor: not-allowed; }
+  .btn-outline {
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    font-size: var(--fs-small);
+    font-weight: 600;
+    padding: 6px 14px;
+  }
+  .btn-outline:hover:not(:disabled) {
+    background: var(--surface-2);
+    border-color: var(--ink);
+  }
+  .case-list.busy {
+    pointer-events: none;
+    opacity: 0.6;
+  }
 
   .tb-status {
     flex-basis: 100%;
@@ -539,7 +555,7 @@
   .budget { margin: 18px 0 26px; }
   .budget-row {
     display: grid;
-    grid-template-columns: 82px 1fr 74px;
+    grid-template-columns: 90px 1fr auto;
     align-items: center;
     gap: 14px;
     margin-bottom: 9px;
@@ -731,6 +747,14 @@
     line-height: 1.5;
     overflow-wrap: anywhere;
   }
+
+  @media (max-width: 900px) {
+    body { flex-direction: column; overflow: auto; height: auto; min-height: 100%; }
+    .rail { width: 100%; flex: 0 0 auto; max-height: 420px; border-right: none; border-bottom: 2px solid var(--ink); }
+    main { overflow: visible; }
+    .topbar { position: static; padding: 14px 20px; }
+    .wrap { padding: 24px 20px 80px; }
+  }
 </style>
 </head>
 <body>
@@ -825,8 +849,11 @@
         <span class="prog-elapsed" id="prog-elapsed"></span>
       </div>
       <div class="prog-steps" id="prog-steps"></div>
-      <div class="prog-track"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
-      <p class="prog-msg" id="prog-msg"></p>
+      <div class="prog-track" id="prog-track" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+      <p class="prog-msg" id="prog-msg" role="status" aria-live="polite"></p>
+      <div style="margin-top:14px">
+        <button class="btn btn-outline" id="btn-cancel">Cancel run</button>
+      </div>
     </div>
 
     <!-- Results -->
@@ -971,10 +998,21 @@ async function loadCases() {
   }
 }
 
+/* `scored` comes from the ablation CSV, so a case can hold a stored artifact
+   without being part of that run. That case is analyzed (and has a graded
+   result) — calling it "untested" was wrong. */
+function caseBadge(c) {
+  if (c.scored) {
+    return { mark: c.top1_hit ? '✓ match' : '✗ miss', sub: c.predicted_service || '—' };
+  }
+  if (c.has_artifact) return { mark: 'analyzed', sub: 'not graded' };
+  return { mark: 'untested', sub: 'not run' };
+}
+
 function passesFilter(c) {
   if (state.filter === 'hit' && !c.top1_hit) return false;
   if (state.filter === 'miss' && !(c.scored && !c.top1_hit)) return false;
-  if (state.filter === 'untested' && c.scored) return false;
+  if (state.filter === 'untested' && (c.scored || c.has_artifact)) return false;
   if (state.search) {
     const hay = `${c.case_id} ${c.fault_service || ''} ${c.predicted_service || ''} ${c.fault_type || ''}`.toLowerCase();
     if (!hay.includes(state.search)) return false;
@@ -998,35 +1036,70 @@ function renderCaseList() {
     const isSel = state.selected === c.case_id;
     const target = c.fault_service || c.ground_truth_service || 'unknown';
     const fault = c.fault_type || c.ground_truth_fault || '';
-    let mark = 'untested';
-    if (c.scored) mark = c.top1_hit ? '✓ match' : '✗ miss';
+    const badge = caseBadge(c);
     return `
-      <li class="case-item${isSel ? ' selected' : ''}" data-case="${esc(c.case_id)}">
+      <li class="case-item${isSel ? ' selected' : ''}" data-case="${esc(c.case_id)}" role="button" tabindex="0" aria-selected="${isSel}">
         <span class="case-id">${esc(c.case_id)}</span>
         <div class="case-row">
           <span class="case-target">target <strong>${esc(target)}</strong></span>
-          <span class="mono-dim">${esc(mark)}</span>
+          <span class="mono-dim">${esc(badge.mark)}</span>
         </div>
         <div class="case-row">
           <span class="case-target mono-dim">${esc(fault)}</span>
-          <span class="mono-dim">${esc(c.scored ? (c.predicted_service || '—') : 'not run')}</span>
+          <span class="mono-dim">${esc(badge.sub)}</span>
         </div>
       </li>`;
   }).join('');
 
   list.querySelectorAll('.case-item[data-case]').forEach((el) => {
     el.addEventListener('click', () => selectCase(el.dataset.case));
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        selectCase(el.dataset.case);
+      }
+    });
   });
+}
+
+/* Reflect a freshly loaded result back into the rail so the badge is right
+   without a page reload. */
+function syncCaseRow(caseId, payload) {
+  const c = state.cases.find((x) => x.case_id === caseId);
+  const s = (payload && payload.score) || {};
+  if (!c || !s.predicted_service) return;
+  c.scored = true;
+  c.top1_hit = !!s.top1_hit;
+  c.top3_hit = !!s.top3_hit;
+  c.predicted_service = s.predicted_service;
+  if (payload.artifact) c.has_artifact = true;
+  renderCaseList();
+  ensureSelectionVisible();
+}
+
+/* If the active filter would hide the case we are looking at (for example a
+   run just moved it out of "Untested"), fall back to All rather than letting
+   it silently disappear. */
+function ensureSelectionVisible() {
+  const sel = state.cases.find((c) => c.case_id === state.selected);
+  if (!sel || passesFilter(sel)) return;
+  state.filter = 'all';
+  document.querySelectorAll('.filter').forEach((b) => {
+    b.classList.toggle('active', b.dataset.filter === 'all');
+  });
+  renderCaseList();
 }
 
 /* ═══════════════════ Selection ═══════════════════ */
 async function selectCase(caseId) {
+  if (state.busy) return;
   state.selected = caseId;
   state.analysis = null;
   state.meta = null;
   try {
     const url = new URL(window.location);
     url.searchParams.set('case', caseId);
+    url.searchParams.set('mode', state.mode);
     history.replaceState(null, '', url);
   } catch (_) { /* ignore */ }
 
@@ -1047,9 +1120,13 @@ async function selectCase(caseId) {
       fetch(`/api/case/${encodeURIComponent(caseId)}`),
       fetch(`/api/case/${encodeURIComponent(caseId)}/analysis?mode=${encodeURIComponent(state.mode)}`),
     ]);
+    if (state.selected !== caseId) return;
     state.meta = metaRes.ok ? await metaRes.json() : null;
     state.analysis = artRes.ok ? await artRes.json() : null;
 
+    // A stored artifact means this case has a result even if it is not part
+    // of the ablation CSV; keep the rail in step with what we just loaded.
+    syncCaseRow(caseId, state.analysis);
     renderCaseMeta();
     renderAnalysis();
     setStatus(state.analysis && state.analysis.has_artifact
@@ -1169,11 +1246,22 @@ function failProgress(detail) {
   $('prog-msg').textContent = detail || 'Failed';
 }
 
+/* True when a payload carries something renderable.
+   Deliberately tolerant of a missing `found` flag: the WebSocket complete
+   message is spread from artifact_to_api_payload(), and when that omitted
+   `found` a successful run fell back to the pre-run screen. */
+function analysisHasResult(a) {
+  if (!a) return false;
+  if (a.found === false) return false;
+  if (a.artifact) return true;
+  const s = a.score || {};
+  return !!(s.predicted_service || s.ground_truth_service) || a.found === true;
+}
+
 function renderAnalysis() {
   const a = state.analysis;
-  const hasResult = !!a && (a.found !== false) && (a.has_artifact ? !!a.artifact : (!!a.score || a.found === true));
 
-  if (!hasResult) {
+  if (!analysisHasResult(a)) {
     showResults(false);
     showProgress(false);
     showPrerun(true);
@@ -1248,10 +1336,14 @@ function renderAnswerBar(report, score) {
   const pred = report.root_cause_service || score.predicted_service || '—';
   const hit = !!score.top1_hit;
   const top3 = !!score.top3_hit;
+  const graded = score.top1_hit != null || !!score.predicted_service;
 
-  let chip = '✗ Not in top 3';
-  if (hit) chip = '✓ Match';
-  else if (top3) chip = '◐ Top 3 only';
+  let chip = '○ Not graded';
+  if (graded) {
+    if (hit) chip = '✓ Match';
+    else if (top3) chip = '◐ Top 3 only';
+    else chip = '✗ Not in top 3';
+  }
 
   $('answer-bar').innerHTML = `
     <div class="answer-primary">
@@ -1293,14 +1385,20 @@ function renderRetrieval(art) {
     const s = (logEvs[svc] && logEvs[svc].snippets) || [];
     if (!s.length) return;
     snippets += s.length;
+    const renderSnippet = (sn) => `
+      <div class="log-snippet">
+        <div class="log-line target">${esc(String(sn.target_line))}</div>
+        ${(sn.context_before || []).map((l) => `<div class="log-line before">${esc(String(l))}</div>`).join('')}
+        ${(sn.context_after || []).map((l) => `<div class="log-line after">${esc(String(l))}</div>`).join('')}
+      </div>`;
+    const initial = s.slice(0, 2).map(renderSnippet).join('');
+    const extra = s.length > 2
+      ? `<details style="margin-top:6px"><summary style="font-size:var(--fs-micro);padding:4px 0">+ Show ${s.length - 2} more windows for ${esc(svc)}</summary>${s.slice(2).map(renderSnippet).join('')}</details>`
+      : '';
     logHtml += `<div style="margin-bottom:16px">
       <span class="log-svc">${esc(svc)} · ${s.length} window${s.length === 1 ? '' : 's'}</span>
-      ${s.slice(0, 2).map((sn) => `
-        <div class="log-snippet">
-          <div class="log-line target">${esc(String(sn.target_line).slice(0, 160))}</div>
-          ${(sn.context_before || []).slice(-2).map((l) => `<div class="log-line before">${esc(String(l).slice(0, 160))}</div>`).join('')}
-          ${(sn.context_after || []).slice(0, 3).map((l) => `<div class="log-line after">${esc(String(l).slice(0, 160))}</div>`).join('')}
-        </div>`).join('')}
+      ${initial}
+      ${extra}
     </div>`;
   });
   $('log-count').textContent = snippets ? `${snippets} snippet${snippets === 1 ? '' : 's'}` : 'nothing found';
@@ -1308,15 +1406,20 @@ function renderRetrieval(art) {
 
   /* Metrics */
   const alerts = metricEv.alerts || [];
-  const shown = alerts.slice(0, 8);
+  const renderAlert = (al) => `
+    <div class="metric-line" title="${esc(al.description)}">
+      <span class="name">${esc(al.metric_name)}</span>
+      <span class="val"><b>${fmtValue(al.current_value)}</b> vs ${fmtValue(al.baseline_mean)}</span>
+    </div>`;
+  const shownAlerts = alerts.slice(0, 8);
+  const extraAlerts = alerts.length > 8
+    ? `<details style="margin-top:8px"><summary style="font-size:var(--fs-micro);padding:4px 0">+ Show remaining ${alerts.length - 8} alerts</summary>${alerts.slice(8).map(renderAlert).join('')}</details>`
+    : '';
   $('metric-count').textContent = alerts.length ? `${alerts.length} alert${alerts.length === 1 ? '' : 's'}` : 'nothing found';
   $('metric-body').innerHTML = alerts.length
-    ? shown.map((al) => `
-        <div class="metric-line" title="${esc(al.description)}">
-          <span class="name">${esc(al.metric_name)}</span>
-          <span class="val"><b>${fmtValue(al.current_value)}</b> vs ${fmtValue(al.baseline_mean)}</span>
-        </div>`).join('')
-      + `<p class="hint">${metricEv.total_metrics_evaluated || 0} series checked${alerts.length > shown.length ? ` · top ${shown.length} of ${alerts.length} shown` : ''}. “vs” is the normal baseline.</p>`
+    ? shownAlerts.map(renderAlert).join('')
+      + extraAlerts
+      + `<p class="hint">${metricEv.total_metrics_evaluated || 0} series checked${alerts.length > 8 ? ` · ${alerts.length} total anomalies detected` : ''}. “vs” is the normal baseline.</p>`
     : `<p class="empty-note">No metric moved far enough from its normal range to count as an anomaly.</p>`;
 
   /* Traces */
@@ -1331,14 +1434,20 @@ function renderRetrieval(art) {
   const graph = traceEv.service_dependency_graph || {};
   const keys = Object.keys(graph);
   if (keys.length) {
+    const renderGraphRow = (k) => `
+      <div class="graph-row">
+        <span class="graph-caller">${esc(k)}</span>
+        <span class="graph-arrow">→</span>
+        <span class="graph-callees">${esc((graph[k] || []).join(', ') || '—')}</span>
+      </div>`;
+    const initialGraph = keys.slice(0, 8).map(renderGraphRow).join('');
+    const extraGraph = keys.length > 8
+      ? `<details style="margin-top:8px"><summary style="font-size:var(--fs-micro);padding:4px 0">+ Show remaining ${keys.length - 8} services in call graph</summary>${keys.slice(8).map(renderGraphRow).join('')}</details>`
+      : '';
     $('trace-body').insertAdjacentHTML('beforeend', `
       <span class="sub-head">Who calls whom</span>
-      ${keys.slice(0, 8).map((k) => `
-        <div class="graph-row">
-          <span class="graph-caller">${esc(k)}</span>
-          <span class="graph-arrow">→</span>
-          <span class="graph-callees">${esc((graph[k] || []).join(', ') || '—')}</span>
-        </div>`).join('')}`);
+      ${initialGraph}
+      ${extraGraph}`);
   }
 
   const votes = fusion.signal_votes || {};
@@ -1350,17 +1459,17 @@ function renderRetrieval(art) {
 function renderPrompt(art) {
   const p = art.prompt || {};
   const used = p.total_tokens || 0;
-  const max = p.max_tokens || 0;
+  const max = p.max_tokens || 2400;
   const pct = max ? Math.round((used / max) * 100) : 0;
 
   $('prompt-note').textContent = `${used} / ${max} tokens · ${pct}%`;
 
-  const bar = (label, val) => {
-    const width = max ? Math.min(100, (val / max) * 100) : 0;
+  const bar = (label, val, cap) => {
+    const width = cap ? Math.min(100, Math.round((val / cap) * 100)) : 0;
     return `<div class="budget-row">
       <span class="budget-label">${esc(label)}</span>
       <span class="budget-track"><span class="budget-fill" style="width:${width}%"></span></span>
-      <span class="budget-val">${val} tok</span>
+      <span class="budget-val">${val} / ${cap} tok (${width}%)</span>
     </div>`;
   };
 
@@ -1369,9 +1478,10 @@ function renderPrompt(art) {
       Everything the model is allowed to see. Raw telemetry has already been compressed into the evidence below so it fits the token budget.
     </p>
     <div class="budget">
-      ${bar('Traces', p.traces_tokens || 0)}
-      ${bar('Metrics', p.metrics_tokens || 0)}
-      ${bar('Logs', p.logs_tokens || 0)}
+      ${bar('Traces', p.traces_tokens || 0, 800)}
+      ${bar('Metrics', p.metrics_tokens || 0, 600)}
+      ${bar('Logs', p.logs_tokens || 0, 800)}
+      ${bar('Envelope', used, max)}
     </div>
     <span class="sub-head" style="margin-top:0">The prompt, verbatim</span>
     <pre>${esc(p.prompt_preview || 'No prompt was assembled for this case.')}</pre>`;
@@ -1385,14 +1495,24 @@ function renderReport(report, art) {
 
   $('report-note').textContent = isLocal ? 'local rules · no LLM' : (art.engine_type || 'LLM');
 
+  let banner = '';
+  if (isLocal) {
+    if (stage.detail && stage.detail.includes('GEMINI_API_KEY')) {
+      banner = `<p class="empty-note" style="margin-bottom:20px;border-left:3px solid var(--ink);padding-left:12px">
+        <strong>Notice:</strong> Live LLM was requested, but <code>GEMINI_API_KEY</code> is not configured in <code>.env</code>.
+        ObservaSage automatically diagnosed this incident using deterministic multi-signal consensus rules.
+      </p>`;
+    } else {
+      banner = `<p class="empty-note" style="margin-bottom:20px">The live LLM was not used for this run — the text below comes from the local rule engine. Tick “Live LLM” and re-run to get a model-written explanation.</p>`;
+    }
+  }
+
   const insight = (label, text) => text
     ? `<div class="insight"><span class="label">${esc(label)}</span><div class="insight-text">${esc(text)}</div></div>`
     : '';
 
   $('report-body').innerHTML = `
-    ${isLocal
-      ? `<p class="empty-note" style="margin-bottom:20px">The live LLM was not used for this run — the text below comes from the local rule engine. Tick “Live LLM” and re-run to get a model-written explanation.</p>`
-      : ''}
+    ${banner}
     <p class="lead">${esc(report.root_cause_summary || 'No summary was produced.')}</p>
     ${insight('Primary signal', tri.primary_signal)}
     ${insight('Reasoning', tri.triangulation_reasoning)}
@@ -1421,18 +1541,41 @@ function renderVerdict(art, report, score) {
   const bucket = score.error_bucket || '';
   const truthRank = ranked.findIndex((r) => r.service === truth);
 
-  $('verdict-note').textContent = score.top1_hit ? 'correct' : 'incorrect';
+  $('verdict-note').textContent = (score.top1_hit != null || score.predicted_service)
+    ? (score.top1_hit ? 'correct' : 'incorrect')
+    : 'not graded';
 
-  const rows = ranked.slice(0, 8).map((r, i) => {
+  const makeRow = (r, idx) => {
     const isTruth = r.service === truth;
-    const cls = [isTruth ? 'is-truth' : '', i === 0 ? 'is-winner' : ''].filter(Boolean).join(' ');
+    const cls = [isTruth ? 'is-truth' : '', idx === 0 ? 'is-winner' : ''].filter(Boolean).join(' ');
     return `<tr class="${cls}">
-      <td class="rank-cell">${i + 1}</td>
+      <td class="rank-cell">${idx + 1}</td>
       <td class="mono">${esc(r.service)}${isTruth ? ' <span class="tag outline">actual</span>' : ''}</td>
       <td class="mono">${num(r.score, 1)}</td>
       <td>${(r.votes || []).map((v) => `<span class="tag" style="margin-right:4px">${esc(v)}</span>`).join('') || '—'}</td>
     </tr>`;
-  }).join('');
+  };
+
+  const topRows = ranked.slice(0, 8).map((r, i) => makeRow(r, i)).join('');
+  let teaserRow = '';
+  if (truthRank >= 8) {
+    teaserRow = `
+      <tr style="border-top:2px dashed var(--line);background:var(--surface-2)">
+        <td colspan="4" style="font-size:var(--fs-micro);font-family:var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;padding:6px 11px">
+          … Ground-truth culprit outside top 8 …
+        </td>
+      </tr>
+      ${makeRow(ranked[truthRank], truthRank)}`;
+  }
+
+  const extraCandidates = ranked.length > 8
+    ? `<details style="margin-top:12px"><summary style="font-size:var(--fs-micro);padding:6px 0">+ Show all ${ranked.length} candidates</summary>
+        <table style="margin-top:8px">
+          <thead><tr><th>Rank</th><th>Service</th><th>Score</th><th>Evidence used</th></tr></thead>
+          <tbody>${ranked.map((r, i) => makeRow(r, i)).join('')}</tbody>
+        </table>
+      </details>`
+    : '';
 
   $('verdict-body').innerHTML = `
     <p class="lead" style="font-size:var(--fs-h2);font-weight:400;letter-spacing:0">
@@ -1441,8 +1584,15 @@ function renderVerdict(art, report, score) {
     </p>
     <table>
       <thead><tr><th>Rank</th><th>Service</th><th>Score</th><th>Evidence used</th></tr></thead>
-      <tbody>${rows || '<tr><td colspan="4" class="empty-note">No candidates were scored.</td></tr>'}</tbody>
+      <tbody>${(topRows + teaserRow) || '<tr><td colspan="4" class="empty-note">No candidates were scored.</td></tr>'}</tbody>
     </table>
+    ${extraCandidates}
+    <p class="hint">
+      Score is a weighted sum of the evidence pointing at each service. Every anomaly adds a fixed amount, whatever its size — a large deviation and a small one count the same.
+    </p>
+    <span class="sub-head">Scorecard</span>
+    ${scoreTable([score])}`;
+}
     <p class="hint">
       Score is a weighted sum of the evidence pointing at each service. Every anomaly adds a fixed amount, whatever its size — a large deviation and a small one count the same.
     </p>
@@ -1492,15 +1642,19 @@ function renderRunInfo(art) {
 async function runDiagnosis() {
   if (!state.selected || state.busy) return;
   state.busy = true;
+  $('case-list').classList.add('busy');
   const btn = $('btn-run');
   const pre = $('btn-prerun');
   btn.disabled = true;
   btn.textContent = 'Running…';
   if (pre) pre.disabled = true;
+  $('mode-select').disabled = true;
+  $('use-llm').disabled = true;
 
   const useLlm = $('use-llm').checked;
   const caseId = state.selected;
   let settled = false;
+  let activeWs = null;
 
   // Show the work as it happens, not a static "Running…" label.
   showResults(false);
@@ -1514,41 +1668,67 @@ async function runDiagnosis() {
     if (settled) return;
     settled = true;
     state.busy = false;
+    $('case-list').classList.remove('busy');
     stopTimer();
     btn.disabled = false;
     btn.textContent = 'Run analysis';
     if (pre) pre.disabled = false;
+    $('mode-select').disabled = false;
+    $('use-llm').disabled = false;
+
+    // Discard result if user navigated away to another case
+    if (caseId !== state.selected) return;
+
     if (payload) {
       if (payload.found === undefined && (payload.has_artifact || payload.artifact || payload.score)) {
         payload.found = true;
       }
       state.analysis = payload;
       renderAnalysis();
+      syncCaseRow(caseId, payload);
 
-      const caseItem = state.cases.find((c) => c.case_id === caseId);
-      if (caseItem && (payload.score || (payload.artifact && payload.artifact.evaluation))) {
-        const sc = payload.score || payload.artifact.evaluation;
-        caseItem.scored = true;
-        caseItem.top1_hit = sc.top1_hit;
-        caseItem.top3_hit = sc.top3_hit;
-        caseItem.predicted_service = sc.predicted_service;
-        caseItem.has_artifact = true;
-        renderCaseList();
-      }
       // Bring the answer into view instead of leaving the user mid-page.
       try { $('main').scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {}
     } else {
       showProgress(false);
-      showPrerun(true);
+      renderAnalysis();
     }
     setStatus(note);
   };
+
+  const cancelBtn = $('btn-cancel');
+  if (cancelBtn) {
+    cancelBtn.onclick = () => {
+      if (settled) return;
+      try { if (activeWs) activeWs.close(); } catch (_) {}
+      finish(null, 'Analysis cancelled by user');
+    };
+  }
 
   try {
     const loc = window.location;
     const proto = loc.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(`${proto}//${loc.host}/ws/diagnose`);
-    const guard = setTimeout(() => { try { ws.close(); } catch (_) {} }, 180000);
+    activeWs = ws;
+    // A RE2-TT run can exceed two minutes. If it outlives this, stop waiting —
+    // but never silently recompute: the artifact is persisted server-side, so
+    // reloading the case afterwards shows the stored result instead.
+    const guard = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      state.busy = false;
+      $('case-list').classList.remove('busy');
+      stopTimer();
+      failProgress('Still running after 10 minutes. The result is saved on the '
+        + 'server when it finishes — reload this case to see it.');
+      setStatus('Gave up waiting');
+      btn.disabled = false;
+      btn.textContent = 'Run analysis';
+      if (pre) pre.disabled = false;
+      $('mode-select').disabled = false;
+      $('use-llm').disabled = false;
+      try { ws.close(); } catch (_) {}
+    }, 600000);
 
     ws.onopen = () => {
       ws.send(JSON.stringify({
@@ -1599,12 +1779,15 @@ async function runDiagnosis() {
     };
   } catch (err) {
     state.busy = false;
+    $('case-list').classList.remove('busy');
     stopTimer();
     btn.disabled = false;
     btn.textContent = 'Run analysis';
     if (pre) pre.disabled = false;
+    $('mode-select').disabled = false;
+    $('use-llm').disabled = false;
     showProgress(false);
-    showPrerun(true);
+    renderAnalysis();
     setStatus(`Failed: ${err.message}`);
   }
 }
@@ -1617,6 +1800,7 @@ $('search').addEventListener('input', (e) => {
 
 document.querySelectorAll('.filter').forEach((btn) => {
   btn.addEventListener('click', () => {
+    if (state.busy) return;
     document.querySelectorAll('.filter').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     state.filter = btn.dataset.filter;
@@ -1624,9 +1808,14 @@ document.querySelectorAll('.filter').forEach((btn) => {
   });
 });
 
-$('mode-select').addEventListener('change', (e) => {
+$('mode-select').addEventListener('change', async (e) => {
   state.mode = e.target.value;
-  renderCaseList();
+  try {
+    const url = new URL(window.location);
+    url.searchParams.set('mode', state.mode);
+    history.replaceState(null, '', url);
+  } catch (_) {}
+  await loadCases();
   if (state.selected) selectCase(state.selected);
 });
 
@@ -1635,8 +1824,13 @@ $('btn-prerun').addEventListener('click', runDiagnosis);
 
 /* Deep link: ?case=<case_id>  — add &autorun=1 to run it straight away */
 (async function boot() {
-  await loadCases();
   const params = new URL(window.location).searchParams;
+  const requestedMode = params.get('mode');
+  if (requestedMode && ['fusion', 'logs-metrics', 'logs-traces', 'logs-only'].includes(requestedMode)) {
+    state.mode = requestedMode;
+    $('mode-select').value = requestedMode;
+  }
+  await loadCases();
   const requested = params.get('case');
   if (requested && state.cases.some((c) => c.case_id === requested)) {
     await selectCase(requested);

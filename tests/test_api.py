@@ -8,6 +8,7 @@ import pandas as pd
 from fastapi.testclient import TestClient
 
 from src.api import create_app
+from src.api import routes as routes_module
 from tests.test_pipeline_orchestrator import _create_synthetic_case
 
 
@@ -51,6 +52,9 @@ def _build_test_client(tmp_path: Path) -> TestClient:
     ).to_csv(results_dir / "ablation_fusion.csv", index=False)
 
     app = create_app(cases_root=cases_root, results_dir=results_dir)
+    # Tests run against temp dirs; never let the API fall through to a live
+    # PostgreSQL, or results depend on whatever happens to be in the database.
+    routes_module._db_store = None
     return TestClient(app)
 
 
@@ -67,6 +71,14 @@ def test_api_health_cases_and_index(tmp_path: Path):
     r_health = client.get("/api/health")
     assert r_health.status_code == 200
     assert r_health.json()["cases_available"] == 1
+
+    # Verify dynamic CORS headers
+    r_cors = client.options(
+        "/api/health",
+        headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "GET"},
+    )
+    assert r_cors.status_code == 200
+    assert r_cors.headers.get("access-control-allow-origin") in ["*", "http://localhost:3000"]
 
     r_cases = client.get("/api/cases?suite=RE2-OB&fault_type=mem")
     assert r_cases.status_code == 200
@@ -163,6 +175,7 @@ def test_websocket_diagnose(tmp_path: Path):
             msg = ws.receive_json()
             stages.append(msg["stage"])
             if msg["stage"] == "complete":
+                assert msg["found"] is True
                 assert msg["cached"] is False
                 assert msg["report"]["root_cause_service"] == "checkoutservice"
                 assert msg["artifact"]["evidence"]["summary_counts"]["log_snippets"] >= 1
@@ -174,6 +187,7 @@ def test_websocket_diagnose(tmp_path: Path):
         ws.send_json({"case_id": "re2ob_checkoutservice_mem_1", "mode": "fusion", "use_llm": False})
         msg = ws.receive_json()
         assert msg["stage"] == "complete"
+        assert msg["found"] is True
         assert msg["cached"] is True
         assert msg["report"]["root_cause_service"] == "checkoutservice"
         assert msg["artifact"]["fusion"]["ranked_services"]

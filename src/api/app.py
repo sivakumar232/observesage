@@ -7,6 +7,7 @@ Run locally with:
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -35,11 +36,19 @@ def create_app(
     app.state.cases_root = Path(cases_root) if cases_root is not None else PROJECT_ROOT / "data" / "ground_truth" / "rcaeval"
     app.state.results_dir = Path(results_dir) if results_dir is not None else PROJECT_ROOT / "results"
 
+    cors_env = (os.getenv("CORS_ORIGINS") or "*").strip()
+    if cors_env == "*":
+        allow_origins = ["*"]
+        allow_credentials = False
+    else:
+        allow_origins = [o.strip() for o in cors_env.split(",") if o.strip()]
+        allow_credentials = True
+
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://127.0.0.1:8000", "http://localhost:8000"],
-        allow_credentials=False,
-        allow_methods=["GET", "POST"],
+        allow_origins=allow_origins,
+        allow_credentials=allow_credentials,
+        allow_methods=["*"],
         allow_headers=["*"],
     )
 

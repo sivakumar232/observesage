@@ -5,6 +5,7 @@ across time-series telemetry with in-sample baseline calibration.
 """
 
 import math
+from pathlib import Path
 import re
 from typing import Any
 
@@ -152,15 +153,23 @@ class MetricsProcessor:
 
     def __init__(
         self,
-        z_threshold: float = 3.0,
-        oom_slope_threshold_bytes_per_sec: float = 50000.0,  # 50 KB/s
-        max_alerts: int = 10,
-        max_metric_tokens: int = 500,
+        z_threshold: float | None = None,
+        oom_slope_threshold_bytes_per_sec: float | None = None,
+        max_alerts: int | None = None,
+        max_metric_tokens: int | None = None,
+        config_path: Path | str | None = None,
     ):
-        self.z_threshold = z_threshold
-        self.oom_slope_threshold_bytes_per_sec = oom_slope_threshold_bytes_per_sec
-        self.max_alerts = max_alerts
-        self.max_metric_tokens = max_metric_tokens
+        from src.fusion.engine import load_fusion_config
+        cfg = load_fusion_config(config_path).get("metrics", {}).get("thresholds", {})
+
+        self.z_threshold = z_threshold if z_threshold is not None else float(cfg.get("z_threshold", 3.0))
+        self.oom_slope_threshold_bytes_per_sec = (
+            oom_slope_threshold_bytes_per_sec
+            if oom_slope_threshold_bytes_per_sec is not None
+            else float(cfg.get("oom_slope_bytes_per_sec", 50000.0))
+        )
+        self.max_alerts = max_alerts if max_alerts is not None else int(cfg.get("max_alerts", 10))
+        self.max_metric_tokens = max_metric_tokens if max_metric_tokens is not None else int(cfg.get("max_metric_tokens", 500))
 
     def process(
         self,

@@ -8,6 +8,8 @@ Verifies:
 5. Cross-modal consensus scoring and culprit prioritization in FusionEngine.
 """
 
+from pathlib import Path
+
 from src.fusion import FusionEngine
 from src.llm.prompt import (
     build_multimodal_prompt,
@@ -298,5 +300,84 @@ def test_ec4_silent_corruption_and_combined_token_ceiling():
     )
     combined_tokens = count_bpe_tokens(SYSTEM_PROMPT) + count_bpe_tokens(user_prompt)
     assert combined_tokens < 2500
+
+
+def test_fusion_and_metrics_config_loading(tmp_path: Path):
+    """
+    Verifies:
+    1. Default configuration loads from config/fusion.yaml.
+    2. Custom yaml paths override specific parameters while retaining defaults.
+    3. Explicit initialization arguments override config yaml settings.
+    """
+    from src.fusion.engine import FusionEngine
+    from src.metrics_processor import MetricsProcessor
+
+    # 1. Default config from repo
+    engine = FusionEngine()
+    assert engine.trace_leaf_weight == 5.0
+    assert engine.two_modalities_multiplier == 1.35
+    assert engine.urgent_oom_window_sec == 180.0
+
+    metrics = MetricsProcessor()
+    assert metrics.z_threshold == 3.0
+    assert metrics.oom_slope_threshold_bytes_per_sec == 50000.0
+
+    # 2. Custom config yaml
+    custom_yaml = tmp_path / "custom_fusion.yaml"
+    custom_yaml.write_text("""
+fusion:
+  weights:
+    trace_leaf: 9.0
+  consensus:
+    two_modalities_multiplier: 2.0
+metrics:
+  thresholds:
+    z_threshold: 4.5
+""")
+    custom_engine = FusionEngine(config_path=custom_yaml)
+    assert custom_engine.trace_leaf_weight == 9.0
+    assert custom_engine.two_modalities_multiplier == 2.0
+    # Unspecified in custom yaml falls back to defaults
+    assert custom_engine.metric_oom_weight == 6.0
+
+    custom_metrics = MetricsProcessor(config_path=custom_yaml)
+    assert custom_metrics.z_threshold == 4.5
+    assert custom_metrics.oom_slope_threshold_bytes_per_sec == 50000.0
+
+    # 3. Explicit kwargs override config yaml
+    override_engine = FusionEngine(trace_leaf_weight=12.0, config_path=custom_yaml)
+    assert override_engine.trace_leaf_weight == 12.0
+
+    # 4. TelemetryRAGRetriever and Prompt config loading
+    from src.rag.retriever import TelemetryRAGRetriever
+    from src.llm.prompt import build_multimodal_prompt_with_breakdown
+
+    retriever = TelemetryRAGRetriever()
+    assert retriever.max_prompt_tokens == 2400
+
+    custom_yaml.write_text("""
+fusion:
+  weights:
+    trace_leaf: 9.0
+  consensus:
+    two_modalities_multiplier: 2.0
+metrics:
+  thresholds:
+    z_threshold: 4.5
+prompt:
+  max_total_tokens: 1800
+""")
+    custom_retriever = TelemetryRAGRetriever(config_path=custom_yaml)
+    assert custom_retriever.max_prompt_tokens == 1800
+    assert custom_retriever.metrics_processor.z_threshold == 4.5
+    assert custom_retriever.fusion_engine.trace_leaf_weight == 9.0
+
+    _, breakdown = build_multimodal_prompt_with_breakdown(
+        run_id="run_cfg_test",
+        log_evidences={},
+        config_path=custom_yaml,
+    )
+    assert breakdown["total"] <= 1800
+
 
 

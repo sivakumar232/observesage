@@ -202,16 +202,19 @@ def list_cases(
     suite: str | None = Query(default=None, description="Filter by dataset suite, e.g. RE2-OB"),
     fault_type: str | None = Query(default=None, description="Filter by fault type, e.g. cpu, mem"),
     limit: int = Query(default=500, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0, description="Offset for pagination"),
     mode: str = Query(default="fusion", description="Ablation mode to merge scores from"),
 ) -> dict[str, Any]:
     """Returns discovered cases merged with pre-computed evaluation scores and artifact flags."""
     cases_root, results_dir = _get_paths(request)
     pipeline = ObservaSagePipeline(cases_root=cases_root, use_llm=False)
-    cases = pipeline.discover_cases(
+    all_cases = pipeline.discover_cases(
         suite_filter=[suite] if suite else None,
         fault_filter=[fault_type] if fault_type else None,
-        limit=limit,
+        limit=None,
     )
+    total_count = len(all_cases)
+    cases = all_cases[offset : offset + limit]
 
     csv_path = results_dir / f"ablation_{mode.replace('-', '_')}.csv"
     score_rows = {row["case_id"]: row for row in _load_csv_as_rows(csv_path)}
@@ -240,7 +243,13 @@ def list_cases(
             entry["scored"] = False
         enriched.append(entry)
 
-    return {"total": len(enriched), "cases": enriched, "mode": mode}
+    return {
+        "total": total_count,
+        "offset": offset,
+        "limit": limit,
+        "cases": enriched,
+        "mode": mode,
+    }
 
 
 @router.get("/case/{case_id}")
@@ -324,7 +333,8 @@ def get_case_analysis(
     _, _, artifact = pipeline.run_case_full(case_dir=case_dir, mode=mode)
     pipeline.save_artifact(artifact, results_dir)
     try:
-        _db_store.save_artifact(artifact)
+        if _db_store is not None:
+            _db_store.save_artifact(artifact)
     except Exception:
         pass
     return {"found": True, **artifact_to_api_payload(artifact)}

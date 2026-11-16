@@ -1,0 +1,133 @@
+"""
+Langfuse LLM Observability & Tracing for ObservaSage.
+Follows Langfuse best practices:
+- Proper observation types: root trace, retriever span, generation span
+- Model and token usage attribution
+- Metric scoring (Top-1 hit, Top-3 hit, MRR)
+- Safe zero-overhead bypass when Langfuse is unconfigured
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+from typing import Any, Callable
+
+_logger = logging.getLogger(__name__)
+
+
+def is_langfuse_configured() -> bool:
+    """Returns True if Langfuse public and secret keys are configured in the environment."""
+    pub = os.getenv("LANGFUSE_PUBLIC_KEY", "").strip()
+    sec = os.getenv("LANGFUSE_SECRET_KEY", "").strip()
+    return bool(pub and sec and not pub.startswith("your_") and not sec.startswith("your_"))
+
+
+def get_langfuse():
+    """Returns the initialized Langfuse client if configured and available, else None."""
+    if not is_langfuse_configured():
+        return None
+    try:
+        from langfuse import get_client
+
+        return get_client()
+    except Exception as exc:
+        _logger.debug("Langfuse client unavailable: %s", exc)
+        return None
+
+
+def flush_langfuse() -> None:
+    """Flushes queued Langfuse events safely."""
+    client = get_langfuse()
+    if client is not None:
+        try:
+            client.flush()
+        except Exception as exc:
+            _logger.debug("Langfuse flush ignored: %s", exc)
+
+
+def observe_if_configured(**kwargs: Any) -> Callable:
+    """
+    Decorator that applies langfuse.observe only when Langfuse credentials are configured.
+    When not configured, returns the original function directly with zero overhead and no warnings.
+    """
+    if is_langfuse_configured():
+        try:
+            from langfuse import observe
+
+            return observe(**kwargs)
+        except Exception as exc:
+            _logger.debug("Failed to apply langfuse.observe: %s", exc)
+
+    def decorator(fn: Callable) -> Callable:
+        return fn
+
+    return decorator
+
+
+def record_generation_details(
+    name: str,
+    model: str,
+    input_data: Any,
+    output_data: Any,
+    input_tokens: int = 0,
+    output_tokens: int = 0,
+    total_tokens: int = 0,
+    metadata: dict[str, Any] | None = None,
+) -> None:
+    """Records generation details on the current Langfuse observation if active."""
+    client = get_langfuse()
+    if client is None:
+        return
+    try:
+        tot = total_tokens or (input_tokens + output_tokens)
+        client.update_current_generation(
+            name=name,
+            model=model,
+            input=input_data,
+            output=output_data,
+            usage_details={
+                "input": max(0, input_tokens),
+                "output": max(0, output_tokens),
+                "total": max(0, tot),
+            },
+            metadata=metadata or {},
+        )
+    except Exception as exc:
+        _logger.debug("Failed to update Langfuse generation: %s", exc)
+
+
+def record_span_details(
+    name: str,
+    input_data: Any = None,
+    output_data: Any = None,
+    metadata: dict[str, Any] | None = None,
+) -> None:
+    """Records span details on the current Langfuse observation if active."""
+    client = get_langfuse()
+    if client is None:
+        return
+    try:
+        kwargs: dict[str, Any] = {"name": name}
+        if input_data is not None:
+            kwargs["input"] = input_data
+        if output_data is not None:
+            kwargs["output"] = output_data
+        if metadata:
+            kwargs["metadata"] = metadata
+        client.update_current_span(**kwargs)
+    except Exception as exc:
+        _logger.debug("Failed to update Langfuse span: %s", exc)
+
+
+def record_trace_scores(scores: dict[str, float | int | bool]) -> None:
+    """Records evaluation scores (e.g. top1_hit, top3_hit, mrr) on the current Langfuse trace."""
+    client = get_langfuse()
+    if client is None:
+        return
+    try:
+        for name, val in scores.items():
+            numeric_val = float(val) if not isinstance(val, bool) else (1.0 if val else 0.0)
+            client.score_current_trace(name=name, value=numeric_val)
+    except Exception as exc:
+        _logger.debug("Failed to record Langfuse trace scores: %s", exc)

@@ -30,11 +30,20 @@ def test_taxonomy_mapping():
     assert map_rcaeval_to_failure_category("LOSS") == FailureCategory.EC_2_LATENCY
     assert map_rcaeval_to_failure_category("CRASH") == FailureCategory.EC_3_CASCADE
     assert map_rcaeval_to_failure_category("SOCKET") == FailureCategory.EC_5_INFRA
+    assert map_rcaeval_to_failure_category("DISK") == FailureCategory.EC_5_INFRA
+    assert map_rcaeval_to_failure_category("F1") == FailureCategory.EC_3_CASCADE
+    assert map_rcaeval_to_failure_category("f1") == FailureCategory.EC_3_CASCADE
+    assert map_rcaeval_to_failure_category("f2") == FailureCategory.EC_2_LATENCY
+    assert map_rcaeval_to_failure_category("f3") == FailureCategory.EC_2_LATENCY
+    assert map_rcaeval_to_failure_category("f4") == FailureCategory.EC_2_LATENCY
+    assert map_rcaeval_to_failure_category("f5") == FailureCategory.EC_1_OOM
     assert map_rcaeval_to_failure_category("UNKNOWN_FAULT") == FailureCategory.UNKNOWN
 
     assert is_fault_category_match(FailureCategory.EC_1_OOM, "MEM") is True
     assert is_fault_category_match(FailureCategory.EC_2_LATENCY, "DELAY") is True
     assert is_fault_category_match(FailureCategory.EC_1_OOM, "DELAY") is False
+    assert is_fault_category_match(FailureCategory.EC_3_CASCADE, "f1") is True
+    assert is_fault_category_match(FailureCategory.EC_1_OOM, "f5") is True
 
 
 def test_case_scoring_top1_top3_and_mrr():

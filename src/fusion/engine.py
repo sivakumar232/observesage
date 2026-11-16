@@ -5,6 +5,7 @@ ranked culprit service localization, and structured evidence triangulation.
 """
 
 from collections import defaultdict
+from pathlib import Path
 from typing import Any
 
 from src.schemas.evidence import (
@@ -18,6 +19,28 @@ from src.schemas.rca_report import (
 )
 
 
+def load_fusion_config(config_path: Path | str | None = None) -> dict[str, Any]:
+    """
+    Safely loads configuration dictionary from YAML file, with fallback to empty dict if missing or invalid.
+    """
+    if config_path is None:
+        default_path = Path(__file__).resolve().parent.parent.parent / "config" / "fusion.yaml"
+        if default_path.is_file():
+            config_path = default_path
+        else:
+            return {}
+    path = Path(config_path)
+    if not path.is_file():
+        return {}
+    try:
+        import yaml
+        with open(path, "r", encoding="utf-8") as f:
+            data = yaml.safe_load(f)
+            return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
 class FusionEngine:
     """
     Correlates tri-modal telemetry evidence into a unified diagnostic synthesis.
@@ -25,17 +48,40 @@ class FusionEngine:
 
     def __init__(
         self,
-        trace_leaf_weight: float = 5.0,
-        metric_oom_weight: float = 6.0,
-        metric_alert_weight: float = 3.0,
-        log_novel_weight: float = 2.5,
-        log_snippet_weight: float = 1.0,
+        trace_leaf_weight: float | None = None,
+        metric_oom_weight: float | None = None,
+        metric_alert_weight: float | None = None,
+        log_novel_weight: float | None = None,
+        log_snippet_weight: float | None = None,
+        caller_dampening: float | None = None,
+        callee_boost: float | None = None,
+        leaf_depth_boost: float | None = None,
+        two_modalities_multiplier: float | None = None,
+        three_modalities_multiplier: float | None = None,
+        urgent_oom_window_sec: float | None = None,
+        config_path: Path | str | None = None,
     ):
-        self.trace_leaf_weight = trace_leaf_weight
-        self.metric_oom_weight = metric_oom_weight
-        self.metric_alert_weight = metric_alert_weight
-        self.log_novel_weight = log_novel_weight
-        self.log_snippet_weight = log_snippet_weight
+        cfg = load_fusion_config(config_path)
+        f_cfg = cfg.get("fusion", {})
+        w_cfg = f_cfg.get("weights", {})
+        g_cfg = f_cfg.get("graph", {})
+        c_cfg = f_cfg.get("consensus", {})
+        m_cfg = cfg.get("metrics", {}).get("thresholds", {})
+
+        self.trace_leaf_weight = trace_leaf_weight if trace_leaf_weight is not None else float(w_cfg.get("trace_leaf", 5.0))
+        self.metric_oom_weight = metric_oom_weight if metric_oom_weight is not None else float(w_cfg.get("metric_oom", 6.0))
+        self.metric_alert_weight = metric_alert_weight if metric_alert_weight is not None else float(w_cfg.get("metric_alert", 3.0))
+        self.log_novel_weight = log_novel_weight if log_novel_weight is not None else float(w_cfg.get("log_novel", 2.5))
+        self.log_snippet_weight = log_snippet_weight if log_snippet_weight is not None else float(w_cfg.get("log_snippet", 1.0))
+
+        self.caller_dampening = caller_dampening if caller_dampening is not None else float(g_cfg.get("caller_dampening", 0.60))
+        self.callee_boost = callee_boost if callee_boost is not None else float(g_cfg.get("callee_boost", 2.0))
+        self.leaf_depth_boost = leaf_depth_boost if leaf_depth_boost is not None else float(g_cfg.get("leaf_depth_boost", 2.0))
+
+        self.two_modalities_multiplier = two_modalities_multiplier if two_modalities_multiplier is not None else float(c_cfg.get("two_modalities_multiplier", 1.35))
+        self.three_modalities_multiplier = three_modalities_multiplier if three_modalities_multiplier is not None else float(c_cfg.get("three_modalities_multiplier", 1.75))
+
+        self.urgent_oom_window_sec = urgent_oom_window_sec if urgent_oom_window_sec is not None else float(m_cfg.get("urgent_oom_window_sec", 180.0))
 
     def correlate(
         self,
@@ -99,7 +145,7 @@ class FusionEngine:
             svc = trace_evidence.culprit_service
             boost = self.trace_leaf_weight
             if trace_evidence.culprit_span and trace_evidence.culprit_span.depth > 0:
-                boost += 2.0  # Extra confidence for leaf depth > 0
+                boost += self.leaf_depth_boost  # Extra confidence for leaf depth > 0
             service_scores[svc] += boost
             signal_votes["TRACES"].append(svc)
 
@@ -116,18 +162,18 @@ class FusionEngine:
                 ]
                 if failing_callees:
                     # Dampen caller's score because its errors are topologically explained by downstream callees
-                    service_scores[caller] *= 0.60
+                    service_scores[caller] *= self.caller_dampening
                     for c in failing_callees:
                         # Topological attribution boost to callee
-                        service_scores[c] += 2.0
+                        service_scores[c] += self.callee_boost
 
         # 5. Cross-Modal Consensus Multiplier (Reward multi-signal agreement)
         for svc in list(service_scores.keys()):
             modalities_count = sum(1 for modal, svcs in signal_votes.items() if svc in svcs)
             if modalities_count == 2:
-                service_scores[svc] *= 1.35
+                service_scores[svc] *= self.two_modalities_multiplier
             elif modalities_count >= 3:
-                service_scores[svc] *= 1.75
+                service_scores[svc] *= self.three_modalities_multiplier
 
         # Rank candidates
         ranked_candidates = sorted(service_scores.keys(), key=lambda s: service_scores[s], reverse=True)
@@ -150,7 +196,7 @@ class FusionEngine:
             max_metric_div = max(abs(top_alert.z_score), abs(top_alert.robust_z_score or 0.0))
             if metric_evidence.has_oom_alert:
                 likelihoods[FailureCategory.EC_1_OOM] += 8.0
-                if any(a.time_to_oom_seconds and a.time_to_oom_seconds < 180.0 for a in metric_evidence.alerts):
+                if any(a.time_to_oom_seconds and a.time_to_oom_seconds < self.urgent_oom_window_sec for a in metric_evidence.alerts):
                     likelihoods[FailureCategory.EC_1_OOM] += 4.0
             if metric_evidence.has_latency_anomaly:
                 likelihoods[FailureCategory.EC_2_LATENCY] += 6.5

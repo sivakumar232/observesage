@@ -42,6 +42,12 @@ from src.eval.metrics import (
     score_single_case,
 )
 from src.llm import GeminiRCAClient
+from src.llm.langfuse_tracer import (
+    flush_langfuse,
+    observe_if_configured,
+    record_span_details,
+    record_trace_scores,
+)
 from src.rag import RetrievedRAGContext, TelemetryRAGRetriever
 from src.schemas import (
     CaseAnalysisArtifact,
@@ -152,9 +158,26 @@ class ObservaSagePipeline:
         return self.adapter.convert_case(Path(case_dir))
 
     @staticmethod
+    @observe_if_configured(as_type="retriever", name="telemetry-retrieval")
     def retrieve_context(snapshot: TelemetrySnapshot, mode: AblationMode = "fusion") -> RetrievedRAGContext:
         """Stage 2: Runs fresh TelemetryRAGRetriever (logs, metrics, traces, fusion, prompt)."""
-        return TelemetryRAGRetriever().retrieve(snapshot, mode=mode)
+        ctx = TelemetryRAGRetriever().retrieve(snapshot, mode=mode)
+        record_span_details(
+            name="telemetry-retrieval",
+            input_data={
+                "run_id": snapshot.run_id,
+                "mode": mode,
+                "log_services_count": len(snapshot.logs),
+                "metric_series_count": len(snapshot.metrics),
+                "traces_count": len(snapshot.traces),
+            },
+            output_data={
+                "hypothesized_category": ctx.hypothesized_category.value,
+                "candidate_services": ctx.candidate_services,
+                "token_count": ctx.token_count,
+            },
+        )
+        return ctx
 
     def diagnose_context(
         self,
@@ -350,6 +373,7 @@ class ObservaSagePipeline:
             _logger.warning("Failed to load artifact %s: %s", path, exc)
             return None
 
+    @observe_if_configured(name="rca-incident-diagnosis")
     def run_case_full(
         self,
         case_dir: Path | str,
@@ -412,6 +436,28 @@ class ObservaSagePipeline:
             engine_type=engine_type,
         )
         timings.append(StageTiming(stage="scoring", status="ok", duration_ms=round((time.perf_counter() - t3) * 1000.0, 2)))
+
+        record_span_details(
+            name="rca-incident-diagnosis",
+            input_data={"case_id": case_path.name, "mode": mode, "engine": "live_llm" if self.use_llm else "local_rag"},
+            output_data={
+                "predicted_service": report.root_cause_service,
+                "ground_truth_service": gt_service,
+                "predicted_category": report.failure_category.value if hasattr(report.failure_category, "value") else str(report.failure_category),
+                "confidence": report.confidence_score,
+                "top1_hit": score.top1_hit,
+                "top3_hit": score.top3_hit,
+                "mrr": score.mrr,
+            },
+            metadata={"case_id": case_path.name, "mode": mode, "engine_type": engine_type},
+        )
+        if gt_service and gt_service != "unknown":
+            record_trace_scores({
+                "top1_hit": score.top1_hit,
+                "top3_hit": score.top3_hit,
+                "mrr": score.mrr,
+                "fault_match": score.fault_match,
+            })
 
         artifact = self.build_artifact(
             case_id=case_path.name,
@@ -587,6 +633,7 @@ class ObservaSagePipeline:
             export_case_comparison_csv(results_by_mode, out_path / "case_comparison.csv", artifacts_root=out_path)
             console.print("\n" + "\n".join(comparison_lines))
 
+        flush_langfuse()
         return results_by_mode
 
 

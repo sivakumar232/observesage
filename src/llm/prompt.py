@@ -85,14 +85,26 @@ def build_multimodal_prompt_with_breakdown(
     metric_evidence: MetricEvidence | None = None,
     trace_evidence: TraceEvidence | None = None,
     mode: Literal["logs-only", "logs-metrics", "logs-traces", "fusion"] = "fusion",
-    max_total_tokens: int = 2400,
-    system_prompt_overhead: int = 300,
+    max_total_tokens: int | None = None,
+    system_prompt_overhead: int | None = None,
+    config_path: Path | str | None = None,
 ) -> tuple[str, dict[str, int]]:
     """
     Constructs an elastic, budgeted prompt for LLM diagnosis and returns
     `(full_prompt, section_token_breakdown)` where `section_token_breakdown`
     records actual final BPE token allocations for `traces`, `metrics`, `logs`, and `total`.
     """
+    from src.fusion.engine import load_fusion_config
+
+    p_cfg = load_fusion_config(config_path).get("prompt", {})
+    if max_total_tokens is None:
+        max_total_tokens = int(p_cfg.get("max_total_tokens", 2400))
+    if system_prompt_overhead is None:
+        system_prompt_overhead = int(p_cfg.get("system_prompt_overhead", 300))
+    trace_pool_fraction = float(p_cfg.get("trace_pool_fraction", 0.45))
+    metric_pool_fraction = float(p_cfg.get("metric_pool_fraction", 0.35))
+    fixed_overhead = int(p_cfg.get("fixed_overhead", 120))
+
     effective_budget = max(400, max_total_tokens - system_prompt_overhead)
     # Anonymize run_id to an opaque incident token to prevent ground-truth leakage
     # (e.g., 're2ob_checkoutservice_cpu_1' contains root-cause service & fault type)
@@ -104,7 +116,6 @@ def build_multimodal_prompt_with_breakdown(
     include_metrics = mode in ["logs-metrics", "fusion"] and metric_evidence is not None
 
     # Base budget envelope calculation
-    fixed_overhead = 120  # headers, instructions
     elastic_pool = max(300, effective_budget - fixed_overhead)
 
     # 1. Traces Section (includes service call topology if available)
@@ -122,7 +133,7 @@ def build_multimodal_prompt_with_breakdown(
         if trace_parts:
             combined_trace = "\n\n".join(trace_parts)
             needed_trace_tokens = count_bpe_tokens(combined_trace)
-            dynamic_trace_cap = min(needed_trace_tokens, int(elastic_pool * 0.45))
+            dynamic_trace_cap = min(needed_trace_tokens, int(elastic_pool * trace_pool_fraction))
             trace_section = truncate_to_tokens(combined_trace, max(250, dynamic_trace_cap))
             breakdown["traces"] = count_bpe_tokens(trace_section)
             sections.append(trace_section)
@@ -130,7 +141,7 @@ def build_multimodal_prompt_with_breakdown(
     # 2. Metrics Section (takes actual needed tokens or up to dynamic cap)
     if include_metrics and metric_evidence and metric_evidence.formatted_prompt:
         needed_metric_tokens = count_bpe_tokens(metric_evidence.formatted_prompt)
-        dynamic_metric_cap = min(needed_metric_tokens, int(elastic_pool * 0.35))
+        dynamic_metric_cap = min(needed_metric_tokens, int(elastic_pool * metric_pool_fraction))
         metric_section = truncate_to_tokens(metric_evidence.formatted_prompt, max(200, dynamic_metric_cap))
         breakdown["metrics"] = count_bpe_tokens(metric_section)
         sections.append(metric_section)
@@ -171,8 +182,9 @@ def build_multimodal_prompt(
     metric_evidence: MetricEvidence | None = None,
     trace_evidence: TraceEvidence | None = None,
     mode: Literal["logs-only", "logs-metrics", "logs-traces", "fusion"] = "fusion",
-    max_total_tokens: int = 2400,
-    system_prompt_overhead: int = 300,
+    max_total_tokens: int | None = None,
+    system_prompt_overhead: int | None = None,
+    config_path: Path | str | None = None,
 ) -> str:
     """Backwards-compatible wrapper returning only the formatted prompt string."""
     prompt, _ = build_multimodal_prompt_with_breakdown(
@@ -183,6 +195,7 @@ def build_multimodal_prompt(
         mode=mode,
         max_total_tokens=max_total_tokens,
         system_prompt_overhead=system_prompt_overhead,
+        config_path=config_path,
     )
     return prompt
 

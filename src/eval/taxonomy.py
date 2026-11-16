@@ -7,6 +7,7 @@ from src.schemas.rca_report import FailureCategory
 
 # Standard academic taxonomy mapping
 RCAEVAL_TO_OBSERVASAGE: dict[str, FailureCategory] = {
+    # RE2 & Standard Faults
     "MEM": FailureCategory.EC_1_OOM,
     "MEMORY": FailureCategory.EC_1_OOM,
     "OOM": FailureCategory.EC_1_OOM,
@@ -16,10 +17,17 @@ RCAEVAL_TO_OBSERVASAGE: dict[str, FailureCategory] = {
     "NET_LOSS": FailureCategory.EC_2_LATENCY,
     "CORRUPT": FailureCategory.EC_4_SILENT,
     "CPU": FailureCategory.EC_2_LATENCY,
-    "DISK": FailureCategory.EC_1_OOM,
+    "DISK": FailureCategory.EC_5_INFRA,
     "SOCKET": FailureCategory.EC_5_INFRA,
+    "SOCKET-CONNECTION": FailureCategory.EC_5_INFRA,
     "PARTITION": FailureCategory.EC_5_INFRA,
     "CRASH": FailureCategory.EC_3_CASCADE,
+    # RE3 Benchmark Faults
+    "F1": FailureCategory.EC_3_CASCADE,  # Pod failure / Crash
+    "F2": FailureCategory.EC_2_LATENCY,  # Network Delay
+    "F3": FailureCategory.EC_2_LATENCY,  # Packet Loss
+    "F4": FailureCategory.EC_2_LATENCY,  # CPU Stress
+    "F5": FailureCategory.EC_1_OOM,      # Memory Pressure
 }
 
 

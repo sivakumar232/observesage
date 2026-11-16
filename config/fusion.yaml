@@ -1,0 +1,32 @@
+# ObservaSage Multi-Signal Fusion & Metrics Processor Configuration
+# Configurable weights, causal propagation factors, and anomaly detection thresholds.
+
+fusion:
+  weights:
+    trace_leaf: 5.0
+    metric_oom: 6.0
+    metric_alert: 3.0
+    log_novel: 2.5
+    log_snippet: 1.0
+  graph:
+    caller_dampening: 0.60
+    callee_boost: 2.0
+    leaf_depth_boost: 2.0
+  consensus:
+    two_modalities_multiplier: 1.35
+    three_modalities_multiplier: 1.75
+
+metrics:
+  thresholds:
+    z_threshold: 3.0
+    oom_slope_bytes_per_sec: 50000.0  # 50 KB/s
+    urgent_oom_window_sec: 180.0
+    max_alerts: 10
+    max_metric_tokens: 500
+
+prompt:
+  max_total_tokens: 2400
+  system_prompt_overhead: 300
+  fixed_overhead: 120
+  trace_pool_fraction: 0.45
+  metric_pool_fraction: 0.35

@@ -9,6 +9,7 @@ Synthesizes retrieved signals into a bounded multimodal RAG prompt strictly unde
 """
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Literal
 
 from src.fusion import FusionEngine
@@ -47,18 +48,23 @@ class TelemetryRAGRetriever:
 
     def __init__(
         self,
-        max_prompt_tokens: int = 2400,
-        z_threshold: float = 3.0,
-        oom_slope_threshold_bytes_per_sec: float = 50000.0,
+        max_prompt_tokens: int | None = None,
+        z_threshold: float | None = None,
+        oom_slope_threshold_bytes_per_sec: float | None = None,
+        config_path: Path | str | None = None,
     ):
-        self.max_prompt_tokens = max_prompt_tokens
+        from src.fusion.engine import load_fusion_config
+        cfg = load_fusion_config(config_path)
+        prompt_cfg = cfg.get("prompt", {})
+        self.max_prompt_tokens = max_prompt_tokens if max_prompt_tokens is not None else int(prompt_cfg.get("max_total_tokens", 2400))
         # Note: LogSageProcessor is instantiated per retrieve() call to prevent Drain3 state bleed.
         self.metrics_processor = MetricsProcessor(
             z_threshold=z_threshold,
             oom_slope_threshold_bytes_per_sec=oom_slope_threshold_bytes_per_sec,
+            config_path=config_path,
         )
         self.trace_processor = TraceProcessor()
-        self.fusion_engine = FusionEngine()
+        self.fusion_engine = FusionEngine(config_path=config_path)
 
     def retrieve(
         self,

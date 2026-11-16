@@ -1593,12 +1593,6 @@ function renderVerdict(art, report, score) {
     <span class="sub-head">Scorecard</span>
     ${scoreTable([score])}`;
 }
-    <p class="hint">
-      Score is a weighted sum of the evidence pointing at each service. Every anomaly adds a fixed amount, whatever its size — a large deviation and a small one count the same.
-    </p>
-    <span class="sub-head">Scorecard</span>
-    ${scoreTable([score])}`;
-}
 
 function scoreTable(rows) {
   const r = rows[0] || {};

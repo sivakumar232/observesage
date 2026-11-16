@@ -83,10 +83,24 @@ def test_api_health_cases_and_index(tmp_path: Path):
     r_cases = client.get("/api/cases?suite=RE2-OB&fault_type=mem")
     assert r_cases.status_code == 200
     assert r_cases.json()["total"] == 1
+    assert r_cases.json()["offset"] == 0
+    assert r_cases.json()["limit"] == 500
     case_item = r_cases.json()["cases"][0]
     assert case_item["case_id"] == "re2ob_checkoutservice_mem_1"
     assert case_item["scored"] is True
     assert case_item["has_artifact"] is False
+
+    # Test pagination parameters (offset & limit)
+    r_paginated = client.get("/api/cases?limit=1&offset=0")
+    assert r_paginated.status_code == 200
+    p_data = r_paginated.json()
+    assert p_data["limit"] == 1
+    assert p_data["offset"] == 0
+    assert len(p_data["cases"]) <= 1
+
+    r_offset = client.get("/api/cases?limit=1&offset=9999")
+    assert r_offset.status_code == 200
+    assert r_offset.json()["cases"] == []
 
     r_detail = client.get("/api/case/re2ob_checkoutservice_mem_1")
     assert r_detail.status_code == 200
@@ -191,3 +205,25 @@ def test_websocket_diagnose(tmp_path: Path):
         assert msg["cached"] is True
         assert msg["report"]["root_cause_service"] == "checkoutservice"
         assert msg["artifact"]["fusion"]["ranked_services"]
+
+
+def test_html_javascript_syntax_validity():
+    """Validates that all inline <script> tags in index.html are syntactically valid JavaScript."""
+    import re
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if not node:
+        return
+
+    html_path = Path(__file__).resolve().parent.parent / "src" / "api" / "static" / "index.html"
+    assert html_path.is_file()
+    html = html_path.read_text(encoding="utf-8")
+    scripts = re.findall(r"<script>(.*?)</script>", html, re.DOTALL)
+    assert len(scripts) >= 1
+
+    for script in scripts:
+        proc = subprocess.run([node, "--check", "-"], input=script, text=True, capture_output=True)
+        assert proc.returncode == 0, f"JavaScript syntax error in index.html: {proc.stderr}"
+

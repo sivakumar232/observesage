@@ -13,6 +13,7 @@ from typing import Any
 from dotenv import load_dotenv
 from pydantic import ValidationError
 
+from src.llm.langfuse_tracer import observe_if_configured, record_generation_details
 from src.llm.prompt import SYSTEM_PROMPT
 from src.schemas.rca_report import (
     RCAReport,
@@ -83,6 +84,7 @@ class GeminiRCAClient:
                 time.sleep(delay)
         raise RuntimeError(f"Gemini API call failed: {last_exc}")
 
+    @observe_if_configured(as_type="generation", name="gemini-rca-generation")
     def diagnose(
         self,
         run_id: str,
@@ -121,6 +123,15 @@ class GeminiRCAClient:
                 if hasattr(response, "usage_metadata") and response.usage_metadata:
                     report.prompt_tokens_used = getattr(response.usage_metadata, "prompt_token_count", 0) or 0
                     report.total_tokens_used = getattr(response.usage_metadata, "total_token_count", 0) or 0
+                record_generation_details(
+                    name="gemini-rca-generation",
+                    model=self.model_name,
+                    input_data={"run_id": run_id, "scenario": scenario, "prompt": rag_prompt},
+                    output_data=report.model_dump(mode="json"),
+                    input_tokens=report.prompt_tokens_used,
+                    total_tokens=report.total_tokens_used,
+                    metadata={"run_id": run_id, "scenario": scenario},
+                )
                 return report
             except (json.JSONDecodeError, ValidationError) as err:
                 last_error = err

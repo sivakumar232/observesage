@@ -4,6 +4,7 @@ Reconstructs span Directed Acyclic Graphs (DAGs), calculates self-durations,
 and pinpoints root cause culprit services using DFS leaf traversal and bottleneck analysis.
 """
 
+import math
 from collections import defaultdict
 
 from src.schemas.evidence import TraceEvidence, TraceSpanEvidence
@@ -111,10 +112,14 @@ class TraceProcessor:
             parents_map: dict[str, str | None] = {}
 
             for span in trace.spans:
-                parent_id = None
+                parent_id: str | None = None
                 for ref in span.references:
                     if ref.get("refType") in ["CHILD_OF", "FOLLOWS_FROM"]:
-                        parent_id = ref.get("spanID")
+                        raw_pid = ref.get("spanID")
+                        if raw_pid is not None and not (isinstance(raw_pid, float) and math.isnan(raw_pid)):
+                            spid_str = str(raw_pid).strip()
+                            if spid_str and spid_str.lower() not in ("none", "null", "nan", "0", "<na>"):
+                                parent_id = spid_str
                         break
                 parents_map[span.spanID] = parent_id
                 if parent_id and parent_id in span_map:
@@ -275,10 +280,16 @@ class TraceProcessor:
         is_leaf: bool = False,
     ) -> TraceSpanEvidence:
         _is_err, s_code, e_code, e_msg = extract_error_info(span)
+        raw_parent = parents_map.get(span.spanID)
+        parent_id_clean: str | None = None
+        if raw_parent is not None and not (isinstance(raw_parent, float) and math.isnan(raw_parent)):
+            p_str = str(raw_parent).strip()
+            if p_str and p_str.lower() not in ("none", "null", "nan", "0", "<na>"):
+                parent_id_clean = p_str
         return TraceSpanEvidence(
             trace_id=trace_id,
             span_id=span.spanID,
-            parent_span_id=parents_map.get(span.spanID),
+            parent_span_id=parent_id_clean,
             service_name=extract_service_from_span(span),
             operation_name=span.operationName,
             duration_ms=span.duration / 1000.0 if span.duration > 0 else 0.0,

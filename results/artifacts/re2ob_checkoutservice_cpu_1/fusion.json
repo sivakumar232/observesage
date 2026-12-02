@@ -3,7 +3,7 @@
   "case_id": "re2ob_checkoutservice_cpu_1",
   "mode": "fusion",
   "engine_type": "TELEMETRY_RAG_LOCAL",
-  "created_at": "2026-11-16T08:56:12.821347+00:00",
+  "created_at": "2026-11-26T11:35:14.689383+00:00",
   "source": "live",
   "case_metadata": {
     "run_id": "re2ob_checkoutservice_cpu_1",
@@ -15,15 +15,15 @@
   "stage_timings": [
     {
       "stage": "ingesting",
-      "status": "ok",
-      "duration_ms": 4366.3,
-      "detail": null
+      "status": "skipped",
+      "duration_ms": 0.0,
+      "detail": "Reused precomputed snapshot"
     },
     {
       "stage": "retrieving",
-      "status": "ok",
-      "duration_ms": 6705.24,
-      "detail": null
+      "status": "skipped",
+      "duration_ms": 0.0,
+      "detail": "Reused precomputed RAG context"
     },
     {
       "stage": "diagnosing",
@@ -214,7 +214,7 @@
       "total_spans": 7759,
       "error_spans_count": 0,
       "latency_bottlenecks_count": 21,
-      "root_service": "frontendservice",
+      "root_service": "emailservice",
       "culprit_service": "frontendservice",
       "culprit_span": {
         "trace_id": "978b2462b6ef5ebd79bfcd5314949da6",
@@ -696,7 +696,7 @@
     "error_bucket": "ranking_miss",
     "confidence": 0.67,
     "prompt_tokens": 1334,
-    "duration_ms": 11071.8,
+    "duration_ms": 0.16,
     "engine_type": "TELEMETRY_RAG_LOCAL"
   }
 }

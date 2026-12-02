@@ -38,6 +38,71 @@ _FAULT_LABEL: dict[str, str] = {
     "f5": "Memory Pressure",
 }
 
+_SERVICE_ABBR: dict[str, str] = {
+    "checkoutservice": "CHK", "checkout": "CHK",
+    "cartservice": "CRT", "cart": "CRT",
+    "currencyservice": "CUR", "currency": "CUR",
+    "paymentservice": "PAY", "payment": "PAY",
+    "frontend": "FE",
+    "productcatalogservice": "CAT", "productcatalog": "CAT",
+    "recommendationservice": "REC", "recommendation": "REC",
+    "shippingservice": "SHP", "shipping": "SHP",
+    "adservice": "ADS", "ad": "ADS",
+    "emailservice": "EML", "email": "EML",
+    "redis-cart": "R-CRT",
+}
+
+_FAULT_META: dict[str, tuple[str, str]] = {
+    "cpu": ("CPU", "🔥 Overheated"),
+    "mem": ("MEM", "🧠 Leaking-Memory"),
+    "delay": ("DLY", "⏳ Laggy"),
+    "loss": ("NET", "📉 Packet-Dropping"),
+    "disk": ("DSK", "💾 Disk-Choked"),
+    "socket": ("SCK", "🔌 Socket-Jam"),
+    "f1": ("CRSH", "💥 Crash-Loop"),
+    "f2": ("DLY", "⏳ Laggy"),
+    "f3": ("NET", "📉 Packet-Dropping"),
+    "f4": ("CPU", "🔥 Overheated"),
+    "f5": ("MEM", "🧠 Leaking-Memory"),
+}
+
+
+def make_creative_case_id(case_id: str) -> tuple[str, str]:
+    """
+    Converts clunky raw case IDs like 're2ob_checkoutservice_delay_2'
+    into clean, creative, highly memorable Short IDs and nicknames:
+    ('OB-CHK-DLY#2', '⏳ Laggy Checkout #2').
+    """
+    parts = case_id.split("_")
+    suite_raw = parts[0].upper()
+    suite = (
+        suite_raw.replace("RE2OB", "OB")
+        .replace("RE3OB", "OB3")
+        .replace("RE2TT", "TT")
+        .replace("RE3TT", "TT3")
+    )
+    svc_raw = parts[1] if len(parts) > 1 else "unknown"
+    fault_raw = parts[2] if len(parts) > 2 else "fault"
+    run_idx = parts[3] if len(parts) > 3 else "1"
+
+    clean_svc = (
+        svc_raw.replace("ts-", "")
+        .replace("-service", "")
+        .replace("service", "")
+    )
+    svc_code = _SERVICE_ABBR.get(
+        svc_raw,
+        _SERVICE_ABBR.get(clean_svc, clean_svc[:4].upper())
+    )
+    f_code, f_nickname = _FAULT_META.get(
+        fault_raw.lower(),
+        (fault_raw.upper()[:3], "Incident")
+    )
+
+    short_id = f"{suite}-{svc_code}-{f_code}#{run_idx}"
+    pretty_name = f"{f_nickname} {clean_svc.capitalize()} #{run_idx}"
+    return short_id, pretty_name
+
 
 class AnalyzeRequest(BaseModel):
     case_id: str = Field(..., min_length=1, max_length=128)
@@ -141,9 +206,12 @@ def artifact_to_api_payload(artifact: CaseAnalysisArtifact) -> dict[str, Any]:
         if artifact.evidence.trace_evidence
         else {}
     )
+    short_id, nickname = make_creative_case_id(artifact.case_id)
     return {
         "found": True,
         "case_id": artifact.case_id,
+        "short_id": short_id,
+        "nickname": nickname,
         "mode": artifact.mode,
         "cached": artifact.source == "cache",
         "source": artifact.source,
@@ -222,8 +290,13 @@ def list_cases(
     enriched: list[dict[str, Any]] = []
     for c in cases:
         cid = c["case_id"]
+        short_id, nickname = make_creative_case_id(cid)
         sc = score_rows.get(cid)
-        entry: dict[str, Any] = {**c}
+        entry: dict[str, Any] = {
+            **c,
+            "short_id": short_id,
+            "nickname": nickname,
+        }
         entry["has_artifact"] = ObservaSagePipeline.artifact_path(results_dir, cid, mode).exists()
         # Prefer the ablation CSV, but fall back to the artifact's own graded
         # evaluation so cases analyzed outside that run are not shown as
@@ -269,8 +342,11 @@ def get_case_detail(request: Request, case_id: str) -> dict[str, Any]:
     artifacts_available = [
         m for m in ALL_MODES if ObservaSagePipeline.artifact_path(results_dir, case_id, m).exists()
     ]
+    short_id, nickname = make_creative_case_id(case_id)
     return {
         "case_id": case_id,
+        "short_id": short_id,
+        "nickname": nickname,
         "ground_truth_service": gt_info.get("ground_truth_service", "unknown"),
         "ground_truth_fault": gt_info.get("ground_truth_fault_type", "unknown"),
         "inject_time": gt_info.get("inject_time"),

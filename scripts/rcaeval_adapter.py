@@ -415,38 +415,64 @@ class RCAEvalAdapter:
             duration_col = detect_column(df.columns.tolist(), ["duration", "duration_ms", "duration_us"])
             status_col = detect_column(df.columns.tolist(), ["statusCode", "status", "status_code", "error"])
 
-            for _, row in df.iterrows():
-                try:
-                    ts = parse_timestamp_value(row[time_col])
-                except Exception:
-                    continue
+            ts_numeric = pd.to_numeric(df[time_col], errors="coerce")
+            if ts_numeric.notna().all():
+                raw_times = ts_numeric.astype(float).values
+                if len(raw_times) > 0:
+                    if raw_times[0] > 1e16:
+                        ts_arr = raw_times / 1e9
+                    elif raw_times[0] > 1e13:
+                        ts_arr = raw_times / 1e6
+                    elif raw_times[0] > 1e10:
+                        ts_arr = raw_times / 1e3
+                    else:
+                        ts_arr = raw_times
+                else:
+                    ts_arr = raw_times
+            else:
+                ts_arr = df[time_col].map(parse_timestamp_value).astype(float).values
 
-                trace_id = str(row[trace_id_col]).strip() if trace_id_col and pd.notna(row[trace_id_col]) else "tr_unknown"
-                span_id = str(row[span_id_col]).strip() if span_id_col and pd.notna(row[span_id_col]) else f"{trace_id}_{len(all_timestamped_spans)}"
-                parent_id = str(row[parent_id_col]).strip() if parent_id_col and pd.notna(row[parent_id_col]) else None
-                if parent_id in ("", "none", "null", "None", "0"):
+            tr_vals = df[trace_id_col].astype(object).fillna("").astype(str).values if trace_id_col else ["tr_unknown"] * len(df)
+            sp_vals = df[span_id_col].astype(object).fillna("").astype(str).values if span_id_col else [""] * len(df)
+            p_vals = df[parent_id_col].astype(object).fillna("").astype(str).values if parent_id_col else [""] * len(df)
+            svc_vals = df[service_col].astype(object).fillna("").astype(str).values if service_col else ["unknown_service"] * len(df)
+            op_vals = df[op_col].astype(object).fillna("").astype(str).values if op_col else ["unknown_op"] * len(df)
+            dur_vals = pd.to_numeric(df[duration_col], errors="coerce").fillna(0).astype(int).values if duration_col else np.zeros(len(df), dtype=int)
+            st_vals = df[status_col].astype(object).fillna("").astype(str).values if status_col else [""] * len(df)
+
+            for i in range(len(df)):
+                ts = float(ts_arr[i])
+                trace_id = str(tr_vals[i]).strip()
+                if not trace_id or trace_id.lower() in ("nan", "none", "null", "<na>"):
+                    trace_id = "tr_unknown"
+
+                span_id = str(sp_vals[i]).strip()
+                if not span_id or span_id.lower() in ("nan", "none", "null", "<na>"):
+                    span_id = f"{trace_id}_{len(all_timestamped_spans)}"
+
+                parent_id = str(p_vals[i]).strip()
+                if not parent_id or parent_id.lower() in ("", "none", "null", "0", "<na>", "nan"):
                     parent_id = None
 
-                service = str(row[service_col]).strip() if service_col and pd.notna(row[service_col]) else "unknown_service"
-                operation = str(row[op_col]).strip() if op_col and pd.notna(row[op_col]) else "unknown_op"
+                service = str(svc_vals[i]).strip()
+                if not service or service.lower() in ("", "<na>", "nan"):
+                    service = "unknown_service"
 
-                dur_us = 0
-                if duration_col and pd.notna(row[duration_col]):
-                    try:
-                        dur_us = int(float(row[duration_col]))
-                    except (ValueError, TypeError):
-                        dur_us = 0
+                operation = str(op_vals[i]).strip()
+                if not operation or operation.lower() in ("", "<na>", "nan"):
+                    operation = "unknown_op"
 
+                dur_us = int(dur_vals[i])
+
+                st = str(st_vals[i]).strip().lower()
                 tags: list[dict[str, Any]] = [
                     {"key": "service.name", "value": service},
                     {"key": "operation.name", "value": operation},
                 ]
-                if status_col and pd.notna(row[status_col]):
-                    st = str(row[status_col]).strip().lower()
-                    if st in ["error", "500", "502", "503", "504", "true", "1", "fail"]:
-                        tags.append({"key": "error", "value": True})
-                    if st.isdigit():
-                        tags.append({"key": "http.status_code", "value": int(st)})
+                if st in ["error", "500", "502", "503", "504", "true", "1", "fail"]:
+                    tags.append({"key": "error", "value": True})
+                if st.isdigit():
+                    tags.append({"key": "http.status_code", "value": int(st)})
 
                 references = []
                 if parent_id:

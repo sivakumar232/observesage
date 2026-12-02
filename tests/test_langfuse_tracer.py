@@ -64,6 +64,7 @@ def test_langfuse_placeholder_key_ignored(monkeypatch):
 
 def test_langfuse_configured_and_helpers(monkeypatch):
     """Verifies helper methods call Langfuse client methods when active."""
+    monkeypatch.delenv("LANGFUSE_ENABLED", raising=False)
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test-valid")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test-valid")
 

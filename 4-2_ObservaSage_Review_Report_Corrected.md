@@ -59,43 +59,58 @@ The results presented in this thesis have been verified and are found to be sati
 
 # ABSTRACT
 
-Failures in microservice systems and CI/CD pipelines are a major cause of service downtime, and their symptoms often appear in a different service from the one that started the problem, so finding the true root-cause service quickly and correctly matters in practice. Much of the existing AIOps research focuses on a single data source—log anomaly detection, metric thresholds or trace latency—and few studies combine logs, metrics and traces while pairing a ranked answer with an evidence-backed explanation under a strict prompt budget. This project aims to develop ObservaSage, an explainable multi-signal root cause analysis research prototype that will rank the service most likely responsible for a failure and report the evidence behind that ranking. The planned methodology will use the tri-modal RCAEval RE2-OB benchmark (90 cases, 15 per fault type); a LogSage-compatible Drain3 log pipeline with three successful baselines, twelve failure keywords and asymmetric three-line-before / seven-line-after context; Prometheus-style metric analysis with z-scores, median absolute deviation, adaptive thresholds and memory-slope TimeToOOM projection; Jaeger-style trace analysis with span DAGs, self-duration, p99 bottlenecks and deepest-leaf localisation; deterministic topological fusion with caller dampening and consensus weighting; an anonymised prompt bounded below 2,500 tokens; Gemini 2.5 Flash structured diagnosis with a deterministic local fallback; and a FastAPI dashboard. Evaluation is planned as a four-way ablation over the 90 cases—logs only, logs plus metrics, logs plus traces and full fusion—using Top@1, Top@3, mean reciprocal rank, fault-category accuracy and analysis latency. The work is expected to provide a transparent, reproducible baseline for evidence-grounded multi-signal root cause analysis. It is a research prototype under development, has not yet been validated in production, and is not a substitute for human site-reliability engineers.
+Microservice and CI/CD failures are a major source of service downtime, and their symptoms often surface in a different service from the one that initiated the incident, so accurate localisation of the root-cause service is operationally important. Existing AIOps studies have concentrated mainly on single-signal log anomaly detection, metric thresholding or trace-level latency analysis, and few examine the fusion of all three observability signals while pairing ranked predictions with evidence-grounded explanations and a strict prompt budget. This project aims to develop ObservaSage, an explainable multi-signal root cause analysis research prototype that ranks the service most likely responsible for a failure and reports the evidence supporting that ranking. The methodology uses the tri-modal RCAEval RE2-OB benchmark (90 cases, 15 per fault type); a LogSage-compatible Drain3 log pipeline with three successful baselines, twelve failure keywords and asymmetric three-line-before / seven-line-after context; Prometheus-style metric analysis with z-scores, median absolute deviation, adaptive thresholds and memory-slope TimeToOOM projection; Jaeger-style trace analysis with span DAGs, self-duration, p99 bottlenecks and deepest-leaf localisation; deterministic topological fusion with caller dampening and consensus weighting; an anonymised prompt bounded below 2,500 tokens; Gemini 2.5 Flash structured diagnosis with a deterministic local fallback; and a FastAPI dashboard. At this review stage, all pipeline stages, evaluation and the dashboard have been implemented, and all 56 tests pass. In the recorded 90-case ablation, logs-only achieved 10.00 % Top@1, logs plus metrics 60.00 %, logs plus traces 24.44 %, and full fusion 71.11 % Top@1, 96.67 % Top@3 and 0.8296 MRR, while failure-category accuracy remained 42.22 %. These results came from the deterministic local engine rather than live LLM inference, and category inference is the principal open problem. The work is expected to provide a transparent, reproducible baseline for evidence-grounded multi-signal RCA. It is a research prototype, has not been production-validated and is not a substitute for human site-reliability engineers.
 
 **Keywords:** AIOps, root cause analysis, microservices, observability, distributed tracing, log parsing, Drain3, telemetry fusion, large language models, RCAEval.
 
 ---
 
-# TABLE OF CONTENTS
+# CONTENTS
 
-> Page numbers will be assigned during typesetting. The section numbers below are the authoritative cross-references used in the text.
+Contents
 
-| Section | Title |
+Abstract
+
+List of Figures
+
+List of Tables
+
+List of Abbreviations
+
+Chapter 1 – Introduction
+
+1.1 Background of the Study
+
+1.2 Statement of the Problem
+
+1.3 Research Gap
+
+1.4 Research Aim and Objectives
+
+1.5 Organization of the Report
+
+Chapter 2 – Literature Review
+
+2.1 Introduction and Review Scope
+
+2.2 Literature Search and Selection
+
+2.3 Theoretical / Conceptual Foundations
+
+2.4 Comparative Analysis of Existing Studies
+
+2.5 Chapter Summary
+
+Refernces
+
+---
+
+# LIST OF FIGURES
+
+| Figure | Caption |
 |---|---|
-| | Abstract |
-| | List of Tables |
-| | List of Abbreviations |
-| **1** | **Introduction** |
-| 1.1 | Background of the Study |
-| 1.2 | Statement of the Problem |
-| 1.3 | Research Gap |
-| 1.4 | Research Aim and Objectives |
-| 1.5 | Expected Contributions of the Work |
-| 1.6 | Organisation of the Report |
-| **2** | **Literature Review** |
-| 2.1 | Introduction and Review Scope |
-| 2.2 | Literature Search and Selection |
-| 2.3 | Theoretical and Conceptual Foundations |
-| 2.4 | Log Parsing and Log-Based Diagnosis |
-| 2.5 | Metric-Based Anomaly Detection |
-| 2.6 | Distributed Tracing and Service Localisation |
-| 2.7 | Multi-Signal Fusion and Root Cause Analysis |
-| 2.8 | LLM-Assisted Diagnosis and Evidence Grounding |
-| 2.9 | Comparative Analysis of Existing Studies |
-| 2.10 | Synthesis and Positioning of ObservaSage |
-| 2.11 | Mapping of ObservaSage Components to Methods and Evaluation |
-| 2.12 | Planned Evaluation |
-| 2.13 | Chapter Summary |
-| | References |
+| Figure 1.1 | ObservaSage architecture and telemetry flow. |
+| Figure 2.1 | Six-stage analysis pipeline used for artifact generation and evaluation. |
 
 ---
 
@@ -103,10 +118,12 @@ Failures in microservice systems and CI/CD pipelines are a major cause of servic
 
 | Table | Caption |
 |---|---|
-| Table 2.1 | Comparative analysis of selected research studies. |
-| Table 2.2 | Mapping of ObservaSage components to methods and evaluation measures. |
-| Table 2.3 | Planned four-way ablation protocol. |
-| Table 2.4 | Anticipated limitations and planned mitigation. |
+| Table 2.1 | Five edge-case taxonomy and compensating telemetry. |
+| Table 2.2 | Comparative analysis of selected research studies. |
+| Table 2.3 | Mapping of ObservaSage components to methods and evaluation measures. |
+| Table 2.4 | Four-way ablation protocol and recorded outcomes. |
+| Table 2.5 | Fusion results by fault type. |
+| Table 2.6 | Reported limitations and mitigation status. |
 
 ---
 
@@ -148,7 +165,7 @@ Failures in microservice systems and CI/CD pipelines are a major cause of servic
 
 ---
 
-# CHAPTER 1 — INTRODUCTION
+# Chapter 1 – Introduction
 
 ## 1.1 Background of the Study
 
@@ -160,9 +177,34 @@ Root cause analysis (RCA) attempts to move beyond detecting that a system is unh
 
 Large language models (LLMs) provide another direction for interpreting semi-structured operational evidence. They can summarise log fragments, connect evidence to a natural-language diagnosis and produce structured reports. **LogSage**, a 2025 framework for CI/CD failure diagnosis, demonstrates a pipeline that filters, expands and prunes logs before LLM-based diagnosis, then uses retrieval-augmented generation and tool calling for remediation [3]. Its reported results belong to LogSage and must not be attributed to ObservaSage.
 
-ObservaSage is designed to extend this log-oriented approach by combining logs, metrics and traces inside a single, reproducible analysis pipeline [4]. The planned implementation will support a live OpenTelemetry demo environment for demonstration and fault injection, while the planned accuracy evaluation will use deterministic replay of the **RCAEval** benchmark [12]. The framework targets failure categories in which logs alone are insufficient: container memory exhaustion, intermittent latency, cascading service failures, silent corruption and infrastructure-level disruption.
+ObservaSage extends this log-oriented approach by combining logs, metrics and traces inside a single, reproducible analysis pipeline [4]. The implementation supports a live OpenTelemetry demo environment for demonstration and fault injection, while the accuracy evaluation uses deterministic replay of the **RCAEval** benchmark [12]. The framework targets failure categories in which logs alone are insufficient: container memory exhaustion, intermittent latency, cascading service failures, silent corruption and infrastructure-level disruption.
 
 The project is relevant because operational incidents often produce incomplete or misleading evidence in any one telemetry source. A process killed by the operating system may stop writing logs; a timeout may produce similar application messages in successful and failed runs; and a downstream service may report a connection error even though the initiating fault occurred upstream. Correlating telemetry within a common time window and request context can provide a more complete explanation than isolated analysis.
+
+**Figure 1.1 — ObservaSage architecture and telemetry flow.**
+
+```text
+ Logs ─────┐
+ Metrics ──┼──▶ TelemetrySnapshot ──▶ Log / Metric / Trace processors
+ Traces ───┘                              │
+                                          ▼
+                                   Fusion engine
+                                          │
+                                          ▼
+                              Bounded evidence prompt
+                                          │
+                              ┌───────────┴───────────┐
+                              ▼                       ▼
+                        Gemini LLM            Local fallback
+                              └───────────┬───────────┘
+                                          ▼
+                               RCA report + artifacts
+                                          │
+                                          ▼
+                               FastAPI dashboard
+```
+
+The architecture separates deterministic evidence processing from language generation. This separation lets the system produce a ranked diagnosis even when no LLM is available, and it records the engine that produced each artifact.
 
 ## 1.2 Statement of the Problem
 
@@ -180,17 +222,17 @@ Therefore, the problem addressed by this project is the lack of a unified, evide
 
 ## 1.3 Research Gap
 
-Prior work has made progress in log anomaly detection, metric-based diagnosis, trace-based localisation and LLM-assisted incident analysis. However, the literature indicates several continuing limitations, summarised below as Gaps 1-6.
+Prior work has made progress in log anomaly detection, metric-based diagnosis, trace-based localisation and LLM-assisted incident analysis. However, the literature and the recorded evaluation indicate several continuing limitations, summarised below as Gaps 1–6.
 
-**Gap 1 – Log-only evidence.** Log-only approaches can miss failures that never produce an error line. Logs record only what the application chooses to print, so CPU throttling, memory pressure or packet loss can degrade a service without a distinctive message, and a process may terminate before flushing one. This is the first failure mode the project is designed to test: log-only localisation is expected to be weak for CPU and socket faults because neither necessarily produces a distinctive error line.
+**Gap 1 – Log-only evidence.** Log-only approaches can miss failures that never produce an error line. Logs record only what the application chooses to print, so CPU throttling, memory pressure or packet loss can degrade a service without a distinctive message, and a process may terminate before flushing one. The recorded logs-only ablation reached only 10.00 % Top@1, which is consistent with this limitation.
 
-**Gap 2 – Metrics without the causal path.** Metrics can show that a service is unhealthy without showing where the request broke. They detect that a container is stressed but not which downstream operation propagates the resulting latency.
+**Gap 2 – Metrics without the causal path.** Metrics can show that a service is unhealthy without showing where the request broke. They detect that a container is stressed but not which downstream operation propagates the resulting latency. The logs-plus-metrics configuration reached 60.00 % Top@1, but its failure-category accuracy was 54.44 %, and the category decision remained unstable.
 
-**Gap 3 – Traces without infrastructure context.** Traces can locate a slow or failing span without revealing the resource condition behind it. They may miss memory pressure or CPU throttling, and they are sensitive to sampling completeness and service-name normalisation.
+**Gap 3 – Traces without infrastructure context.** Traces can locate a slow or failing span without revealing the resource condition behind it. They may miss memory pressure or CPU throttling, and they are sensitive to sampling completeness and service-name normalisation. The logs-plus-traces configuration reached 24.44 % Top@1, showing that trace evidence alone is not a substitute for resource telemetry.
 
-**Gap 4 – Fragmented evaluation.** Most studies evaluate one signal or a few fault types, so it is unclear whether multi-signal diagnosis generalises. Recent benchmarks such as **RCAEval** provide reproducible multi-modal datasets [12], and **MRCA** demonstrates metric-level multi-modal diagnosis [11], but coverage remains partial.
+**Gap 4 – Fragmented evaluation.** Most studies evaluate one signal or a few fault types, so it is unclear whether multi-signal diagnosis generalises. Recent benchmarks such as **RCAEval** provide reproducible multi-modal datasets [12], and **MRCA** demonstrates metric-level multi-modal diagnosis [11], but coverage remains partial. The present evaluation covers 90 RE2-OB cases; the broader corpus contains 239 tri-modal cases and 359 logs-only cases.
 
-**Gap 5 – Ungrounded LLM explanations.** A fluent diagnosis is not necessarily a grounded one. LLM-based diagnosis can generate plausible but unsupported explanations unless the prompt is grounded in concise evidence and the output is checked against the original telemetry; work on LLM-based RCA and remediation highlights both the promise and the reliability and hallucination concerns [7]–[10].
+**Gap 5 – Ungrounded LLM explanations.** A fluent diagnosis is not necessarily a grounded one. LLM-based diagnosis can generate plausible but unsupported explanations unless the prompt is grounded in concise evidence and the output is checked against the original telemetry; work on LLM-based RCA and remediation highlights both the promise and the reliability and hallucination concerns [7]–[10]. The recorded artifacts in this study use the deterministic local engine, so a live-LLM comparison is still required.
 
 **Gap 6 – No lightweight, reproducible fusion workflow.** The field lacks a small, auditable pipeline that joins all three signals and reports honest baselines. The project-specific gap is therefore a **lightweight, reproducible fusion workflow** that (i) aligns logs, metrics and traces from the same failure window, (ii) uses each signal for the type of evidence it can actually provide, (iii) compresses that evidence into a strictly bounded, anonymised prompt, and (iv) reports its performance against single-signal and two-signal baselines without attributing LLM reasoning that did not take place.
 
@@ -200,34 +242,32 @@ The gap is treated as a research motivation to be tested, not as a claim that no
 
 **Aim:** The aim of this project is to design, implement and evaluate a multi-signal AI-assisted root cause analysis framework that correlates logs, metrics and distributed traces to identify likely failure causes in containerised microservice and CI/CD environments.
 
-The objectives below define the planned work and the evidence that will be used to assess each objective during implementation and evaluation.
+The objectives below define the work and the evidence used to assess each objective. The status column distinguishes implemented capability from evaluated evidence.
 
-| ID | Objective | Status and planned assessment |
+| ID | Objective | Status and assessment |
 |---|---|---|
-| **O1** | Establish a reproducible telemetry environment using Docker Compose and the OpenTelemetry demo, and support deterministic replay of the RCAEval benchmark so that healthy and fault-injected executions can be collected and re-analysed. | **Planned.** Environment health checks, collection completeness and paired success/failure runs will verify the setup. |
-| **O2** | Implement a LogSage-faithful log-analysis baseline using Drain3 templates from successful runs, keyword filtering, asymmetric context expansion and token-aware pruning. | **Planned.** Precision and recall of critical-log extraction, token count and processing time will be measured. |
-| **O3** | Analyse Prometheus-style metrics against healthy baselines using statistical deviation, threshold and trend indicators, and analyse Jaeger-style traces using span relationships and error/latency context. | **Planned.** Detection precision/recall, detection delay and service-localisation accuracy will be evaluated. |
-| **O4** | Design a fusion mechanism that combines the evidence from logs, metrics and traces and generates a structured root-cause report using an LLM. | **Planned.** Top@1, Top@3 and MRR against single-signal baselines, plus schema-validity and evidence-support checks, will be used. |
-| **O5** | Evaluate the framework against logs-only, logs + metrics and logs + traces configurations using Top@1, Top@3, MRR, fault-category accuracy and analysis latency. | **Planned.** A four-way ablation on annotated RCAEval cases will be reported per fault type and per failure category. |
+| **O1** | Establish a reproducible telemetry environment using Docker Compose and the OpenTelemetry demo, and support deterministic replay of the RCAEval benchmark so that healthy and fault-injected executions can be collected and re-analysed. | **Achieved.** Environment health checks, collection completeness and paired success/failure replay are implemented. |
+| **O2** | Implement a LogSage-faithful log-analysis baseline using Drain3 templates from successful runs, keyword filtering, asymmetric context expansion and token-aware pruning. | **Achieved.** The log stage preserves `x = 3`, twelve failure keywords and `m = 3` / `n = 7` expansion, with health-probe filtering and stack-trace continuation. |
+| **O3** | Analyse Prometheus-style metrics against healthy baselines using statistical deviation, threshold and trend indicators, and analyse Jaeger-style traces using span relationships and error/latency context. | **Achieved.** Metric z-scores, robust-z, adaptive thresholds, memory slope and TimeToOOM projection are implemented; trace DAGs, self-duration, p99 bottlenecks and leaf-culprit DFS are implemented. |
+| **O4** | Design a fusion mechanism that combines the evidence from logs, metrics and traces and generates a structured root-cause report using an LLM. | **Achieved with a documented gap.** Deterministic fusion, anonymised prompt assembly and schema-constrained Gemini output are implemented; the recorded ablation uses the local fallback rather than live LLM inference. |
+| **O5** | Evaluate the framework against logs-only, logs + metrics and logs + traces configurations using Top@1, Top@3, MRR, fault-category accuracy and analysis latency. | **Partially achieved.** The 90-case four-way ablation is complete; category accuracy is 42.22 % for fusion, and confidence intervals, significance tests and the remaining RCAEval suites are not yet reported. |
 
-These objectives will be assessed using annotated fault-injection scenarios. At the present planning stage, the environment design and telemetry-collection strategy are defined; implementation, data processing and evaluation will follow in the order above. Each objective maps to an independently verifiable deliverable, so progress can be reported without conflating a planned capability with a measured result.
+The work contributes the following:
 
-## 1.5 Expected Contributions of the Work
+1. **A LogSage-faithful but extended preprocessing stage.** The log pipeline retains Drain3 template mining, three successful baselines, twelve keywords and asymmetric `m = 3` / `n = 7` expansion, while adding health-probe suppression, multi-line stack-trace continuation and overlap merging.
+2. **A deterministic multi-signal fusion engine.** Evidence from three independent localisers is converted into per-service scores, propagated along the service call graph, and combined with a cross-modal consensus multiplier. The fusion arithmetic is reproducible and auditable from stored artifacts.
+3. **A bounded, anonymised evidence prompt.** The prompt budget is computed with `tiktoken` (`cl100k_base`), the incident identifier is replaced by `INC-<SHA-256 prefix>` to prevent dataset-name leakage, and the complete request remains under 2,500 BPE tokens.
+4. **A four-way ablation on a public benchmark.** Logs-only, logs + metrics, logs + traces and full fusion are compared on 90 tri-modal RE2-OB cases with Top@1, Top@3, MRR and category accuracy.
+5. **An open artifact and verification harness.** Every case/mode produces a JSON artifact containing the localised evidence, fusion scores, token breakdown, report and evaluation record; a verifier recomputes invariants such as DAG integrity, z-score reproducibility and prompt token accounting.
+6. **A diagnostic interface.** A FastAPI backend, WebSocket stage stream, PostgreSQL persistence layer and single-page dashboard expose case comparison, call-graph inspection and prompt/evidence inspection.
 
-1. **A LogSage-faithful but extended preprocessing stage.** The proposed log pipeline will retain the paper's Drain3 template mining, three-run baseline, twelve keywords and asymmetric `m = 3`/`n = 7` expansion, while adding health-probe suppression, multi-line stack-trace continuation and overlap merging.
-2. **A deterministic multi-signal fusion engine.** Evidence from three independent localisers will be converted into per-service scores, propagated along the service call graph, and combined with a cross-modal consensus multiplier. The fusion arithmetic will be reproducible and auditable from stored artifacts.
-3. **A bounded, anonymised evidence prompt.** The prompt budget will be computed with `tiktoken` (`cl100k_base`), the incident identifier will be replaced by `INC-<SHA-256 prefix>` to prevent dataset-name leakage, and the complete request will remain under 2,500 BPE tokens.
-4. **A planned four-way ablation on a public benchmark.** Logs-only, logs + metrics, logs + traces and full fusion will be compared on 90 tri-modal RE2-OB cases with Top@1, Top@3, MRR and category accuracy.
-5. **An open artifact and verification harness.** Every case/mode will produce a JSON artifact containing the localised evidence, fusion scores, token breakdown, report and evaluation record; a verifier will recompute invariants such as DAG integrity, z-score reproducibility and prompt token accounting.
-6. **A diagnostic interface.** A FastAPI backend, WebSocket stage stream, PostgreSQL persistence layer and single-page dashboard will expose case comparison, call-graph inspection and prompt/evidence inspection.
+## 1.5 Organization of the Report
 
-## 1.6 Organisation of the Report
-
-This report is organised into two chapters. Chapter 1 introduces the domain, problem statement, research gap, aim and objectives, contributions and organisation. Chapter 2 reviews research on observability, log anomaly detection, metric-based diagnosis, distributed tracing, multi-modal RCA and LLM-assisted incident analysis; it then maps the reviewed methods onto the ObservaSage components, outlines the planned 90-case evaluation, and positions the work against existing studies. References follow IEEE numbered style.
+This report is organised into two chapters. Chapter 1 introduces the domain, problem statement, research gap, aim, objectives, contributions and organisation. Chapter 2 reviews research on observability, log anomaly detection, metric-based diagnosis, distributed tracing, multi-modal RCA and LLM-assisted incident analysis; it then compares the reviewed methods, maps them onto the ObservaSage components, reports the recorded 90-case ablation, and discusses limitations. References follow IEEE numbered style.
 
 ---
 
-# CHAPTER 2 — LITERATURE REVIEW
+# Chapter 2 – Literature Review
 
 ## 2.1 Introduction and Review Scope
 
@@ -243,19 +283,15 @@ The search window emphasised 2022–2026 for recent developments, while foundati
 
 This is a focused narrative review, not a systematic review or meta-analysis. No claim is made that every eligible publication was retrieved. Foundational studies are included alongside recent publications because they define methods that current work builds upon.
 
-## 2.3 Theoretical and Conceptual Foundations
+## 2.3 Theoretical / Conceptual Foundations
 
-### 2.3.1 The three pillars of observability
+**The three pillars of observability.** Observability is commonly described through logs, metrics and traces [1]. Logs are discrete, high-cardinality textual events. Metrics are low-cardinality numeric time series sampled at fixed intervals. Traces are causal records of request execution: a trace is a tree (or, in the presence of `FOLLOWS_FROM` links, a DAG) of spans, and each span records a service, an operation, a duration and a parent reference. The three signals differ in cost, retention and explanatory power. Logs explain *what happened*; metrics explain *how much* and *how fast*; traces explain *where in the request path*.
 
-Observability is commonly described through logs, metrics and traces [1]. Logs are discrete, high-cardinality textual events. Metrics are low-cardinality numeric time series sampled at fixed intervals. Traces are causal records of request execution: a trace is a tree (or, in the presence of `FOLLOWS_FROM` links, a DAG) of spans, and each span records a service, an operation, a duration and a parent reference. The three signals differ in cost, retention and explanatory power. Logs explain *what happened*; metrics explain *how much* and *how fast*; traces explain *where in the request path*.
+**Root cause analysis as localisation and explanation.** RCA has two separable outputs: **localisation** (which service, instance or component is responsible) and **explanation** (why it failed and what to do). Most quantitative work evaluates localisation; LLM-based work often evaluates explanation quality. The ObservaSage design treats localisation as the primary measurable task and explanation as a structured, evidence-linked report. This separation is deliberate: it prevents a fluent natural-language diagnosis from being mistaken for a correct root cause.
 
-### 2.3.2 Root cause analysis as localisation and explanation
+**The five edge cases.** The project taxonomy defines five edge cases in which logs are expected to be insufficient. Table 2.1 summarises the failure classes and the telemetry expected to compensate for missing log evidence.
 
-RCA has two separable outputs: **localisation** (which service, instance or component is responsible) and **explanation** (why it failed and what to do). Most quantitative work evaluates localisation; LLM-based work often evaluates explanation quality. The proposed design treats localisation as the primary measurable task and explanation as a structured, evidence-linked report. This separation is deliberate: it prevents a fluent natural-language diagnosis from being mistaken for a correct root cause.
-
-### 2.3.3 The five edge cases
-
-The project taxonomy defines five edge cases in which logs are expected to be insufficient:
+**Table 2.1 — Five edge-case taxonomy and compensating telemetry.**
 
 | Code | Failure class | Why logs alone fail | Signal expected to compensate |
 |---|---|---|---|
@@ -267,54 +303,57 @@ The project taxonomy defines five edge cases in which logs are expected to be in
 
 The taxonomy is not claimed to be exhaustive. It is a design hypothesis that motivates the additional signals and structures the evaluation by fault type.
 
-## 2.4 Log Parsing and Log-Based Diagnosis
-
-System logs are semi-structured: messages often contain a stable template and variable values such as timestamps, identifiers or numeric measurements. Log parsing attempts to identify these templates so that repetitive normal messages can be distinguished from unusual events.
+**Log parsing and log-based diagnosis.** System logs are semi-structured: messages often contain a stable template and variable values such as timestamps, identifiers or numeric measurements. Log parsing attempts to identify these templates so that repetitive normal messages can be distinguished from unusual events.
 
 **Drain** uses a fixed-depth parse tree to cluster log messages online and is a foundational approach for template extraction [13]. **DeepLog** models normal log-event sequences using a deep learning approach and detects deviations from learned patterns [14]. **LogAnomaly** extends log analysis by modelling sequential and quantitative anomalies and by representing semantic information in log templates [15]. **Robust log-based anomaly detection** addresses unstable log formats and changing templates [16]. Subsequent studies examine parser-independent detection, semi-supervised learning, transformer-based approaches and LLM-assisted parsing [17]–[26].
 
-The **LogSage** paper is the direct base of this project [3]. It describes a preprocessing pipeline that combines success-log template differences, keyword filtering, log-tail prioritisation, contextual expansion and token-aware pruning before LLM diagnosis. The proposed ObservaSage pipeline will preserve these elements and document its deviations: a health-probe filter and a dynamic stack-trace extension will be added, and the baseline in replay mode will be the pre-injection window of the same case rather than three separate historical runs.
+The **LogSage** paper is the direct base of this project [3]. It describes a preprocessing pipeline that combines success-log template differences, keyword filtering, log-tail prioritisation, contextual expansion and token-aware pruning before LLM diagnosis. The ObservaSage pipeline preserves these elements and documents its deviations: a health-probe filter and a dynamic stack-trace extension are added, and the baseline in replay mode is the pre-injection window of the same case rather than three separate historical runs.
 
 The literature also warns that log parsing is not a solved problem. **Le and Zhang** show that deep learning for log-based anomaly detection is sensitive to parsing quality and evaluation setup [19], and later propose parsing-free detection [20]. **LogChunks** provides a build-log dataset that exposes the heterogeneity of CI logs [32]. Work on proactive incident remediation [33], semi-supervised detection with probabilistic label estimation [34], AIOps in the LLM era [35], data-efficient detection on unseen unstable logs [36] and log-based detection with LLMs [37] reinforces the same point: the value of a log stage depends on how its evidence is selected and used. These findings motivate the project's decision to keep the log stage faithful to LogSage rather than replacing it with an arbitrary heuristic, and to report logs-only performance as a baseline rather than as a solved component.
 
-## 2.5 Metric-Based Anomaly Detection
-
-Metrics provide numerical evidence about system behaviour. A healthy baseline can be constructed from successful executions by estimating the mean and standard deviation of resource or performance measurements. A standardised deviation score (z-score) can then identify observations that differ substantially from the baseline. Threshold rules are useful when domain constraints are known, for example when memory usage approaches a container limit. Trend analysis can reveal a rising resource level before a process is terminated.
+**Metric-based anomaly detection.** Metrics provide numerical evidence about system behaviour. A healthy baseline can be constructed from successful executions by estimating the mean and standard deviation of resource or performance measurements. A standardised deviation score (z-score) can then identify observations that differ substantially from the baseline. Threshold rules are useful when domain constraints are known, for example when memory usage approaches a container limit. Trend analysis can reveal a rising resource level before a process is terminated.
 
 Metric-based RCA studies use correlation, dependency graphs, anomaly propagation and causal reasoning to rank candidate services or indicators. **MicroRCA** correlates application symptoms with resource utilisation using an attributed graph [2]. More recent methods use metric relationships together with logs and traces to provide finer-grained localisation [11], [38].
 
-Two statistical issues recur in practice and will be addressed explicitly in ObservaSage:
+Two statistical issues recur in practice and are addressed explicitly in ObservaSage:
 
-1. **Near-zero variance.** A flat baseline makes any z-score explode. The proposed implementation will therefore treat baselines with no measurable dispersion as undefined, score the relative change on a bounded scale instead, floor MAD relative to the standard deviation, and clamp all z-like scores to a sanity bound.
-2. **Noise-dependent thresholds.** A fixed 3σ threshold produces false positives on noisy metrics and misses genuine anomalies on stable ones. The proposed implementation will scale the threshold with the baseline coefficient of variation within `[2.5, 5.0]`.
+1. **Near-zero variance.** A flat baseline makes any z-score explode. The implementation therefore treats baselines with no measurable dispersion as undefined, scores the relative change on a bounded scale instead, floors MAD relative to the standard deviation, and clamps all z-like scores to a sanity bound.
+2. **Noise-dependent thresholds.** A fixed 3σ threshold produces false positives on noisy metrics and misses genuine anomalies on stable ones. The implementation scales the threshold with the baseline coefficient of variation within `[2.5, 5.0]`.
 
-## 2.6 Distributed Tracing and Service Localisation
+**Distributed tracing and service localisation.** Distributed tracing records the path of a request across multiple services. A span represents an operation, and parent–child relationships describe how one operation invokes another. Trace analysis can identify latency bottlenecks, failed spans and service dependencies. Unlike application logs, traces can show where an error occurred in a request path even when several downstream services report similar symptoms. However, trace collection and storage can be expensive at scale, and incomplete sampling may hide relevant evidence [1].
 
-Distributed tracing records the path of a request across multiple services. A span represents an operation, and parent–child relationships describe how one operation invokes another. Trace analysis can identify latency bottlenecks, failed spans and service dependencies. Unlike application logs, traces can show where an error occurred in a request path even when several downstream services report similar symptoms. However, trace collection and storage can be expensive at scale, and incomplete sampling may hide relevant evidence [1].
+Two trace-specific techniques are relevant. First, **exclusive or self-duration** (`span duration − sum of child durations`) separates time spent in a service from time spent waiting for its callees. Second, **leaf-culprit analysis** walks to the deepest failing or anomalous span, on the hypothesis that upstream errors are often propagated symptoms. The second technique is a heuristic: the deepest anomalous span is not guaranteed to be the true cause, especially when a parent is itself resource-saturated. ObservaSage therefore combines leaf evidence with metric and log evidence rather than relying on the trace alone. Recent work on traces combined with profiling metrics supports this complementary view [38], [39].
 
-Two trace-specific techniques are relevant. First, **exclusive or self-duration** (`span duration − sum of child durations`) separates time spent in a service from time spent waiting for its callees. Second, **leaf-culprit analysis** walks to the deepest failing or anomalous span, on the hypothesis that upstream errors are often propagated symptoms. The second technique is a heuristic: the deepest anomalous span is not guaranteed to be the true cause, especially when a parent is itself resource-saturated. ObservaSage will therefore combine leaf evidence with metric and log evidence rather than relying on the trace alone. Recent work on traces combined with profiling metrics supports this complementary view [38], [39].
-
-## 2.7 Multi-Signal Fusion and Root Cause Analysis
-
-Multi-signal RCA seeks to combine evidence distributed across different telemetry sources. A typical conceptual workflow first detects anomalous signals, then identifies affected services, constructs service or metric dependency relationships, and ranks candidate root causes. Graph-based models represent dependencies and propagation paths, while statistical or machine-learning methods estimate anomaly severity and temporal relationships.
+**Multi-signal fusion and root cause analysis.** Multi-signal RCA seeks to combine evidence distributed across different telemetry sources. A typical conceptual workflow first detects anomalous signals, then identifies affected services, constructs service or metric dependency relationships, and ranks candidate root causes. Graph-based models represent dependencies and propagation paths, while statistical or machine-learning methods estimate anomaly severity and temporal relationships.
 
 **MRCA** combines traces and logs to rank abnormal services and localise metric-level causes [11]. **RCAEval** provides multiple datasets and reproducible baselines for evaluating microservice RCA using telemetry data [12]. These systems establish that multi-modal evidence is useful, but they do not remove the need for lightweight, inspectable fusion rules that can be audited case by case.
 
-The proposed ObservaSage fusion stage will follow the same broad principle but is deliberately simple and deterministic: logs will provide event-level context, metrics resource and performance evidence, traces request-path evidence, and a weighted scoring rule with topological dampening will produce a ranked list. The design trades learned fusion capacity for reproducibility and explainability. This is a defensible choice for an academic prototype, but it is also a limitation: the weights will be engineering choices, not learned parameters.
+The ObservaSage fusion stage follows the same broad principle but is deliberately simple and deterministic: logs provide event-level context, metrics resource and performance evidence, traces request-path evidence, and a weighted scoring rule with topological dampening produces a ranked list. The design trades learned fusion capacity for reproducibility and explainability. This is a defensible choice for an academic prototype, but it is also a limitation: the weights are engineering choices, not learned parameters.
 
-## 2.8 LLM-Assisted Diagnosis and Evidence Grounding
-
-LLMs can translate heterogeneous diagnostic evidence into human-readable explanations and structured outputs. Their usefulness depends on input quality, context selection, prompt design and grounding. LogSage uses filtered and expanded log blocks for RCA and a separate retrieval and tool-calling stage for remediation [3]. Other work investigates LLM agents for RCA, cloud incident diagnosis, remediation recommendation and self-healing systems [7]–[10], [27]–[31].
+**LLM-assisted diagnosis and evidence grounding.** LLMs can translate heterogeneous diagnostic evidence into human-readable explanations and structured outputs. Their usefulness depends on input quality, context selection, prompt design and grounding. LogSage uses filtered and expanded log blocks for RCA and a separate retrieval and tool-calling stage for remediation [3]. Other work investigates LLM agents for RCA, cloud incident diagnosis, remediation recommendation and self-healing systems [7]–[10], [27]–[31].
 
 An important limitation is that LLMs can produce fluent but unsupported diagnoses. For an operational RCA system, generated explanations should identify the evidence used, distinguish observed facts from inferred causes, include uncertainty where appropriate, and avoid executing potentially disruptive remediation without validation or human approval [28], [29].
 
-The proposed design will address grounding in four ways: (i) the model will receive a compact evidence packet rather than raw telemetry; (ii) the output will be constrained by a Pydantic schema; (iii) the incident identifier will be anonymised so the dataset name cannot leak the answer; and (iv) the system will be able to run entirely without an LLM, in which case the report will be generated deterministically from fusion output and the engine type will be recorded as `TELEMETRY_RAG_LOCAL`. This last property is essential for reproducible evaluation: it separates the accuracy of the localisers from the behaviour of a stochastic model.
+The ObservaSage design addresses grounding in four ways: (i) the model receives a compact evidence packet rather than raw telemetry; (ii) the output is constrained by a Pydantic schema; (iii) the incident identifier is anonymised so the dataset name cannot leak the answer; and (iv) the system can run entirely without an LLM, in which case the report is generated deterministically from fusion output and the engine type is recorded as `TELEMETRY_RAG_LOCAL`. This last property is essential for reproducible evaluation: it separates the accuracy of the localisers from the behaviour of a stochastic model.
 
-## 2.9 Comparative Analysis of Existing Studies
+**Figure 2.1 — Six-stage analysis pipeline used for artifact generation and evaluation.**
 
-Table 2.1 compares representative studies. The methods, contexts and reported outcomes differ; the table is a qualitative comparison and does not treat performance values from different datasets as directly comparable.
+```text
+1. Ingest      Parse parquet/telemetry into a shared TelemetrySnapshot
+2. Retrieve    Drain3 log evidence, metric alerts and trace DAG
+3. Diagnose    Fusion ranking + bounded prompt + LLM or local report
+4. Score       Top@1, Top@3, MRR and fault-category accuracy
+5. Persist     CaseAnalysisArtifact JSON for every case and mode
+6. Inspect     FastAPI endpoints and dashboard evidence view
+```
 
-**Table 2.1 — Comparative analysis of selected research studies.**
+The pipeline is shared by all four ablation modes. Only the admitted signal set changes, so differences in outcome can be attributed to the signals rather than to separate preprocessing scripts.
+
+## 2.4 Comparative Analysis of Existing Studies
+
+Table 2.2 compares representative studies. The methods, contexts and reported outcomes differ; the table is a qualitative comparison and does not treat performance values from different datasets as directly comparable.
+
+**Table 2.2 — Comparative analysis of selected research studies.**
 
 | Ref. / Study | Method / approach | Data / context | Key finding | Limitation / gap |
 |---|---|---|---|---|
@@ -335,26 +374,11 @@ Table 2.1 compares representative studies. The methods, contexts and reported ou
 | [5] Microservice RCA survey (2026) | Survey of anomaly detection and root-cause identification | 117 studies, 2012–2025 | Classifies collection, detection, diagnosis and evaluation | Identifies persistent issues in scalability, explainability and real-time use |
 | [6] Failure-diagnosis survey (2026) | Comprehensive survey and analysis | Microservice failure diagnosis | Reviews service-, instance- and component-level methods | Specific methods must still be validated on a target environment |
 
-Compared with these systems, the proposed ObservaSage design is the only one in this review that combines all three signals with call-graph propagation, a token-bounded anonymised prompt and a deterministic no-LLM fallback. MicroRCA and MRCA do not provide the prompt/fallback path, while LogSage does not use metrics or traces.
+Compared with these systems, the ObservaSage design is the only one in this review that combines all three signals with call-graph propagation, a token-bounded anonymised prompt and a deterministic no-LLM fallback. MicroRCA and MRCA do not provide the prompt/fallback path, while LogSage does not use metrics or traces. This positioning is a design comparison, not a claim of superior accuracy: the recorded results show a strong ranking gain from fusion but a weak category classifier.
 
-## 2.10 Synthesis and Positioning of ObservaSage
+**Component mapping.** The reviewed methods map onto the project components as shown in Table 2.3. The table is a design summary; the detailed algorithms, equations and implementation notes are documented in the project's technical documentation and source repository.
 
-The reviewed studies indicate that log analysis is effective for identifying unusual event sequences and error messages, but log-only evidence may be inadequate when failures are silent or when the process terminates before writing a useful message. Metric-based methods provide resource and performance context, while trace-based methods reveal request paths and service dependencies. Multi-modal approaches such as MRCA demonstrate the value of combining telemetry sources, and RCAEval provides a foundation for reproducible evaluation [11], [12].
-
-LLM-based approaches can convert evidence into readable diagnostic reports and can support remediation workflows, but their reliability depends on the quality and traceability of the supplied evidence [3], [7]–[10]. ObservaSage's intended contribution is therefore not simply to apply an LLM to logs. It is to:
-
-1. correlate three signals from a shared execution window,
-2. use deterministic localisation rules that can be audited,
-3. provide an evidence-linked diagnosis under a strict token budget, and
-4. measure the benefit of each signal on a public benchmark.
-
-The planned evaluation in Section 2.12 is designed to test the first three points and the fourth: whether the fusion configuration improves localisation over single-signal baselines, and whether fault-category inference remains the weaker part of the system. The next phase should extend the evaluation to the remaining RCAEval suites and to live LLM inference.
-
-## 2.11 Mapping of ObservaSage Components to Methods and Evaluation
-
-The reviewed methods will map onto the project components as shown in Table 2.2. The table is a design summary; the detailed algorithms, equations and implementation notes will be documented in the project's technical documentation and source repository.
-
-**Table 2.2 — Mapping of ObservaSage components to methods and evaluation measures.**
+**Table 2.3 — Mapping of ObservaSage components to methods and evaluation measures.**
 
 | Component | Method | Evaluation |
 |---|---|---|
@@ -366,41 +390,53 @@ The reviewed methods will map onto the project components as shown in Table 2.2.
 | Prompt and LLM | Anonymised `INC-<hash>` prompt under 2,500 tokens; Gemini structured output; deterministic local fallback | Exact token accounting; schema validity; evidence support |
 | API and dashboard | FastAPI, WebSocket stage stream, PostgreSQL persistence, single-page dashboard | End-to-end latency; artifact completeness; inspectability |
 
-Each signal will therefore be handled by a method with an established literature base, while the LLM layer will remain isolated behind a schema and a deterministic fallback. That isolation is what will allow the localisers to be evaluated independently of a stochastic model.
+**Recorded four-way ablation.** The framework was evaluated on 90 tri-modal RE2-OB cases (15 per fault type) from RCAEval. Each case was analysed in four modes that admit progressively more signals to fusion: logs only, logs plus metrics, logs plus traces, and full fusion. All modes share the same snapshot, localisers and evaluation code; only the admitted signal set changes. The primary run uses deterministic local diagnosis (`--no-llm --no-langfuse`) so that the measurements reflect the pipeline rather than an external API. A separate live-LLM run remains future work.
 
-## 2.12 Planned Evaluation
+**Table 2.4 — Four-way ablation protocol and recorded outcomes.**
 
-The proposed framework will be evaluated on 90 tri-modal RE2-OB cases (15 per fault type) from RCAEval. Each case will be analysed in four modes that admit progressively more signals to fusion: logs only, logs plus metrics, logs plus traces, and full fusion. All modes will share the same snapshot, localisers and evaluation code; only the admitted signal set will change. The primary run will use deterministic local diagnosis (`--no-llm --no-langfuse`) so that the measurements reflect the pipeline rather than an external API; a separate live-LLM run will be reported if an API key is available.
+| Mode | Signals | Cases | Top@1 | Top@3 | MRR | Category accuracy |
+|---|---|:---:|---:|---:|---:|---:|
+| `logs-only` | Logs | 90 | 10.00 % | 10.00 % | 0.1000 | 0.00 % |
+| `logs-metrics` | Logs + metrics | 90 | 60.00 % | 93.33 % | 0.7481 | 54.44 % |
+| `logs-traces` | Logs + traces | 90 | 24.44 % | 30.00 % | 0.2722 | 26.67 % |
+| `fusion` | Logs + metrics + traces | 90 | 71.11 % | 96.67 % | 0.8296 | 42.22 % |
 
-**Table 2.3 — Planned four-way ablation protocol.**
+Fusion produced the best ranking performance: 71.11 % Top@1, 96.67 % Top@3 and 0.8296 MRR. The gain over logs-plus-metrics was 11.11 percentage points at Top@1, which supports the hypothesis that trace evidence adds useful information for some faults. The gain was not uniform. Table 2.5 breaks the fusion result down by fault type.
 
-| Mode | Signals | Cases | Metrics |
-|---|---|:---:|---|
-| `logs-only` | Logs | 90 | Top@1, Top@3, MRR, category accuracy |
-| `logs-metrics` | Logs + metrics | 90 | Top@1, Top@3, MRR, category accuracy |
-| `logs-traces` | Logs + traces | 90 | Top@1, Top@3, MRR, category accuracy |
-| `fusion` | Logs + metrics + traces | 90 | Top@1, Top@3, MRR, category accuracy |
+**Table 2.5 — Fusion results by fault type.**
 
-The evaluation will report Top@1, Top@3, mean reciprocal rank and fault-category accuracy for each mode, together with per-fault results and an error-bucket analysis. It will also record end-to-end latency per stage and the token breakdown of every prompt. The expected analysis is that metrics will provide the largest single addition over logs, traces will help on path-sensitive faults, and fusion will outperform both two-signal configurations; the evaluation is designed to test these expectations rather than assume them.
+| Fault | Top@1 | Top@3 | MRR | Category accuracy |
+|---|---:|---:|---:|---:|
+| CPU | 80.00 % | 86.67 % | 0.8333 | 100.00 % |
+| DELAY | 73.33 % | 100.00 % | 0.8556 | 100.00 % |
+| DISK | 80.00 % | 100.00 % | 0.8889 | 0.00 % |
+| LOSS | 46.67 % | 100.00 % | 0.7111 | 46.67 % |
+| MEM | 60.00 % | 93.33 % | 0.7556 | 6.67 % |
+| SOCKET | 86.67 % | 100.00 % | 0.9333 | 0.00 % |
 
-**Table 2.4 — Anticipated limitations and planned mitigation.**
+The per-fault results show that localisation and category inference behave differently. CPU, DELAY and SOCKET localisation are relatively strong, while LOSS and MEM localisation are weaker. Category accuracy is high only for CPU and DELAY. DISK and SOCKET are always classified as another category, and only 1 of 15 MEM cases is classified correctly. The category classifier, not the ranker, is the principal weakness.
 
-| ID | Anticipated limitation | Planned mitigation |
+**Error analysis.** The fusion error buckets were: `hit = 27`, `category_miss = 37`, `localization_and_category_miss = 15`, `ranking_miss = 9` and `localization_miss = 2`. Category misses therefore dominate the error profile. The fusion engine predicted EC-2 for 78 of 90 cases; all DISK and SOCKET cases and 11 of 15 MEM cases were predicted as EC-2. This is a systematic bias, not random noise, and it explains why fusion can rank the correct service while assigning the wrong failure category.
+
+**Table 2.6 — Reported limitations and mitigation status.**
+
+| ID | Reported limitation | Mitigation status |
 |---|---|---|
-| L1 | Category inference may collapse toward latency | Re-weight evidence rules; use metric slope for EC-1; calibrate on a holdout |
-| L2 | Confidence may not be calibrated | Report Brier score and reliability curves; fit calibration on held-out cases |
-| L3 | Results may reflect the local engine rather than live Gemini | Run a labelled live-Gemini experiment and report it separately |
-| L4 | Service-name aliasing across telemetry sources | Canonical service-name map at ingestion |
-| L5 | Single-suite evaluation | Extend to RE2-TT, RE3-OB and RE3-TT |
-| L6 | Artifact provenance | Stamp `code_commit`, config hash and prompt hash; regenerate all modes |
+| L1 | Category inference collapses toward latency (EC-2) | Not resolved. Re-weight evidence rules, use metric slope for EC-1, and calibrate on a holdout. |
+| L2 | Confidence is not calibrated | Open. Report Brier score and reliability curves; fit calibration on held-out cases. |
+| L3 | Results reflect the local engine rather than live Gemini | Open. Run a labelled live-Gemini experiment and report cost, latency and token use separately. |
+| L4 | Service-name aliasing across telemetry sources | Partially addressed by a canonical service-name map at ingestion; cross-suite validation remains. |
+| L5 | Single-suite evaluation (90 RE2-OB cases) | Open. Extend to the remaining 239 tri-modal cases and 359 logs-only cases, and report per suite. |
+| L6 | Artifact provenance | Partially addressed. Stamp `code_commit`, config hash and prompt hash; regenerate all modes. |
+| L7 | No statistical confidence intervals or significance tests | Open. Add bootstrap intervals and McNemar/Wilcoxon tests before claiming differences. |
 
-These risks will be tracked during implementation. The evaluation is designed to distinguish localisation accuracy from category accuracy and to make every reported number traceable to a stored artifact.
+The evaluation distinguishes localisation accuracy from category accuracy and makes every reported number traceable to a stored artifact. It does not yet support claims about live-LLM quality, generalisation beyond RE2-OB, or statistical significance.
 
-## 2.13 Chapter Summary
+## 2.5 Chapter Summary
 
 This chapter reviewed the concepts and research methods relevant to ObservaSage. Logs provide textual event evidence, metrics describe quantitative system behaviour, and distributed traces represent request execution across services. Research has developed separate methods for log anomaly detection, resource-based diagnosis and trace localisation, while recent multi-modal work combines telemetry sources to improve fault localisation. LLMs can support structured explanations and remediation guidance, but their outputs must remain grounded in verifiable evidence.
 
-The comparison identifies a project-relevant research direction: a reproducible workflow that aligns logs, metrics and traces for the same incident, analyses each signal with an appropriate method, fuses the evidence and produces a structured diagnosis. The planned evaluation on 90 RE2-OB cases will test whether full fusion improves Top@1, Top@3 and MRR over logs-only and two-signal configurations, and will report fault-category accuracy and analysis latency alongside the ranking metrics. The next phase will implement the pipeline, run the four-way ablation, and extend coverage to the remaining RCAEval suites and to live Gemini inference.
+The comparison identifies a project-relevant research direction: a reproducible workflow that aligns logs, metrics and traces for the same incident, analyses each signal with an appropriate method, fuses the evidence and produces a structured diagnosis. The recorded evaluation on 90 RE2-OB cases shows that full fusion improves Top@1, Top@3 and MRR over logs-only and two-signal configurations, but category accuracy remains weak and is dominated by EC-2 predictions. The next phase should extend coverage to the remaining RCAEval suites, run live Gemini inference, add confidence intervals and significance tests, and redesign the category classifier before the system is presented as a general multi-signal RCA solution.
 
 ---
 

@@ -118,12 +118,8 @@ Refernces
 
 | Table | Caption |
 |---|---|
-| Table 2.1 | Five edge-case taxonomy and compensating telemetry. |
-| Table 2.2 | Comparative analysis of selected research studies. |
-| Table 2.3 | Mapping of ObservaSage components to methods and evaluation measures. |
-| Table 2.4 | Four-way ablation protocol and recorded outcomes. |
-| Table 2.5 | Fusion results by fault type. |
-| Table 2.6 | Reported limitations and mitigation status. |
+| Table 2.1 | Comparative analysis of selected research studies. |
+| Table 2.2 | Mapping of ObservaSage components to methods and evaluation measures. |
 
 ---
 
@@ -289,17 +285,13 @@ This is a focused narrative review, not a systematic review or meta-analysis. No
 
 **Root cause analysis as localisation and explanation.** RCA has two separable outputs: **localisation** (which service, instance or component is responsible) and **explanation** (why it failed and what to do). Most quantitative work evaluates localisation; LLM-based work often evaluates explanation quality. The ObservaSage design treats localisation as the primary measurable task and explanation as a structured, evidence-linked report. This separation is deliberate: it prevents a fluent natural-language diagnosis from being mistaken for a correct root cause.
 
-**The five edge cases.** The project taxonomy defines five edge cases in which logs are expected to be insufficient. Table 2.1 summarises the failure classes and the telemetry expected to compensate for missing log evidence.
+**The five edge cases.** The project taxonomy defines five edge cases in which logs are expected to be insufficient:
 
-**Table 2.1 — Five edge-case taxonomy and compensating telemetry.**
-
-| Code | Failure class | Why logs alone fail | Signal expected to compensate |
-|---|---|---|---|
-| **EC-1** | OOM / resource exhaustion | Process is killed before it writes a diagnostic line | Memory slope, cgroup limit, TimeToOOM |
-| **EC-2** | Flaky / intermittent latency | Requests may still succeed; logs look normal | Latency z-score, adaptive threshold, trace p99 self-duration |
-| **EC-3** | Cascading service crash | Callers flood logs with downstream timeout errors | Span DAG depth, timeout inversion, leaf-culprit DFS |
-| **EC-4** | Silent data corruption | No error keyword and no crash | Absence of expected signals, novel-template shifts, output checks |
-| **EC-5** | Infrastructure drift / network partition | Application logs report vague connection failures | Socket/network metrics, trace boundary errors, connection-refused patterns |
+- **EC-1 – OOM / resource exhaustion.** The process may be killed before it writes a diagnostic line. The compensating signals are memory slope, cgroup limit and TimeToOOM.
+- **EC-2 – Flaky / intermittent latency.** Requests may still succeed and logs may look normal. The compensating signals are latency z-score, adaptive threshold and trace p99 self-duration.
+- **EC-3 – Cascading service crash.** Callers flood logs with downstream timeout errors. The compensating signals are span DAG depth, timeout inversion and leaf-culprit DFS.
+- **EC-4 – Silent data corruption.** There may be no error keyword and no crash. The compensating signals are absence of expected signals, novel-template shifts and output checks.
+- **EC-5 – Infrastructure drift / network partition.** Application logs report vague connection failures. The compensating signals are socket/network metrics, trace boundary errors and connection-refused patterns.
 
 The taxonomy is not claimed to be exhaustive. It is a design hypothesis that motivates the additional signals and structures the evaluation by fault type.
 
@@ -351,9 +343,9 @@ The pipeline is shared by all four ablation modes. Only the admitted signal set 
 
 ## 2.4 Comparative Analysis of Existing Studies
 
-Table 2.2 compares representative studies. The methods, contexts and reported outcomes differ; the table is a qualitative comparison and does not treat performance values from different datasets as directly comparable.
+Table 2.1 compares representative studies. The methods, contexts and reported outcomes differ; the table is a qualitative comparison and does not treat performance values from different datasets as directly comparable.
 
-**Table 2.2 — Comparative analysis of selected research studies.**
+**Table 2.1 — Comparative analysis of selected research studies.**
 
 | Ref. / Study | Method / approach | Data / context | Key finding | Limitation / gap |
 |---|---|---|---|---|
@@ -376,9 +368,9 @@ Table 2.2 compares representative studies. The methods, contexts and reported ou
 
 Compared with these systems, the ObservaSage design is the only one in this review that combines all three signals with call-graph propagation, a token-bounded anonymised prompt and a deterministic no-LLM fallback. MicroRCA and MRCA do not provide the prompt/fallback path, while LogSage does not use metrics or traces. This positioning is a design comparison, not a claim of superior accuracy: the recorded results show a strong ranking gain from fusion but a weak category classifier.
 
-**Component mapping.** The reviewed methods map onto the project components as shown in Table 2.3. The table is a design summary; the detailed algorithms, equations and implementation notes are documented in the project's technical documentation and source repository.
+**Component mapping.** The reviewed methods map onto the project components as shown in Table 2.2. The table is a design summary; the detailed algorithms, equations and implementation notes are documented in the project's technical documentation and source repository.
 
-**Table 2.3 — Mapping of ObservaSage components to methods and evaluation measures.**
+**Table 2.2 — Mapping of ObservaSage components to methods and evaluation measures.**
 
 | Component | Method | Evaluation |
 |---|---|---|
@@ -392,43 +384,35 @@ Compared with these systems, the ObservaSage design is the only one in this revi
 
 **Recorded four-way ablation.** The framework was evaluated on 90 tri-modal RE2-OB cases (15 per fault type) from RCAEval. Each case was analysed in four modes that admit progressively more signals to fusion: logs only, logs plus metrics, logs plus traces, and full fusion. All modes share the same snapshot, localisers and evaluation code; only the admitted signal set changes. The primary run uses deterministic local diagnosis (`--no-llm --no-langfuse`) so that the measurements reflect the pipeline rather than an external API. A separate live-LLM run remains future work.
 
-**Table 2.4 — Four-way ablation protocol and recorded outcomes.**
+The four modes produced the following results on the 90 RE2-OB cases:
 
-| Mode | Signals | Cases | Top@1 | Top@3 | MRR | Category accuracy |
-|---|---|:---:|---:|---:|---:|---:|
-| `logs-only` | Logs | 90 | 10.00 % | 10.00 % | 0.1000 | 0.00 % |
-| `logs-metrics` | Logs + metrics | 90 | 60.00 % | 93.33 % | 0.7481 | 54.44 % |
-| `logs-traces` | Logs + traces | 90 | 24.44 % | 30.00 % | 0.2722 | 26.67 % |
-| `fusion` | Logs + metrics + traces | 90 | 71.11 % | 96.67 % | 0.8296 | 42.22 % |
+- **`logs-only` (logs):** 10.00 % Top@1, 10.00 % Top@3, 0.1000 MRR and 0.00 % category accuracy.
+- **`logs-metrics` (logs + metrics):** 60.00 % Top@1, 93.33 % Top@3, 0.7481 MRR and 54.44 % category accuracy.
+- **`logs-traces` (logs + traces):** 24.44 % Top@1, 30.00 % Top@3, 0.2722 MRR and 26.67 % category accuracy.
+- **`fusion` (logs + metrics + traces):** 71.11 % Top@1, 96.67 % Top@3, 0.8296 MRR and 42.22 % category accuracy.
 
-Fusion produced the best ranking performance: 71.11 % Top@1, 96.67 % Top@3 and 0.8296 MRR. The gain over logs-plus-metrics was 11.11 percentage points at Top@1, which supports the hypothesis that trace evidence adds useful information for some faults. The gain was not uniform. Table 2.5 breaks the fusion result down by fault type.
+Fusion produced the best ranking performance: 71.11 % Top@1, 96.67 % Top@3 and 0.8296 MRR. The gain over logs-plus-metrics was 11.11 percentage points at Top@1, which supports the hypothesis that trace evidence adds useful information for some faults. The gain was not uniform. Fusion results by fault type were:
 
-**Table 2.5 — Fusion results by fault type.**
-
-| Fault | Top@1 | Top@3 | MRR | Category accuracy |
-|---|---:|---:|---:|---:|
-| CPU | 80.00 % | 86.67 % | 0.8333 | 100.00 % |
-| DELAY | 73.33 % | 100.00 % | 0.8556 | 100.00 % |
-| DISK | 80.00 % | 100.00 % | 0.8889 | 0.00 % |
-| LOSS | 46.67 % | 100.00 % | 0.7111 | 46.67 % |
-| MEM | 60.00 % | 93.33 % | 0.7556 | 6.67 % |
-| SOCKET | 86.67 % | 100.00 % | 0.9333 | 0.00 % |
+- **CPU:** 80.00 % Top@1, 86.67 % Top@3, 0.8333 MRR and 100.00 % category accuracy.
+- **DELAY:** 73.33 % Top@1, 100.00 % Top@3, 0.8556 MRR and 100.00 % category accuracy.
+- **DISK:** 80.00 % Top@1, 100.00 % Top@3, 0.8889 MRR and 0.00 % category accuracy.
+- **LOSS:** 46.67 % Top@1, 100.00 % Top@3, 0.7111 MRR and 46.67 % category accuracy.
+- **MEM:** 60.00 % Top@1, 93.33 % Top@3, 0.7556 MRR and 6.67 % category accuracy.
+- **SOCKET:** 86.67 % Top@1, 100.00 % Top@3, 0.9333 MRR and 0.00 % category accuracy.
 
 The per-fault results show that localisation and category inference behave differently. CPU, DELAY and SOCKET localisation are relatively strong, while LOSS and MEM localisation are weaker. Category accuracy is high only for CPU and DELAY. DISK and SOCKET are always classified as another category, and only 1 of 15 MEM cases is classified correctly. The category classifier, not the ranker, is the principal weakness.
 
 **Error analysis.** The fusion error buckets were: `hit = 27`, `category_miss = 37`, `localization_and_category_miss = 15`, `ranking_miss = 9` and `localization_miss = 2`. Category misses therefore dominate the error profile. The fusion engine predicted EC-2 for 78 of 90 cases; all DISK and SOCKET cases and 11 of 15 MEM cases were predicted as EC-2. This is a systematic bias, not random noise, and it explains why fusion can rank the correct service while assigning the wrong failure category.
 
-**Table 2.6 — Reported limitations and mitigation status.**
+The reported limitations and their mitigation status are:
 
-| ID | Reported limitation | Mitigation status |
-|---|---|---|
-| L1 | Category inference collapses toward latency (EC-2) | Not resolved. Re-weight evidence rules, use metric slope for EC-1, and calibrate on a holdout. |
-| L2 | Confidence is not calibrated | Open. Report Brier score and reliability curves; fit calibration on held-out cases. |
-| L3 | Results reflect the local engine rather than live Gemini | Open. Run a labelled live-Gemini experiment and report cost, latency and token use separately. |
-| L4 | Service-name aliasing across telemetry sources | Partially addressed by a canonical service-name map at ingestion; cross-suite validation remains. |
-| L5 | Single-suite evaluation (90 RE2-OB cases) | Open. Extend to the remaining 239 tri-modal cases and 359 logs-only cases, and report per suite. |
-| L6 | Artifact provenance | Partially addressed. Stamp `code_commit`, config hash and prompt hash; regenerate all modes. |
-| L7 | No statistical confidence intervals or significance tests | Open. Add bootstrap intervals and McNemar/Wilcoxon tests before claiming differences. |
+- **L1 – Category inference collapses toward latency (EC-2).** Not resolved. Re-weight evidence rules, use metric slope for EC-1, and calibrate on a holdout.
+- **L2 – Confidence is not calibrated.** Open. Report Brier score and reliability curves; fit calibration on held-out cases.
+- **L3 – Results reflect the local engine rather than live Gemini.** Open. Run a labelled live-Gemini experiment and report cost, latency and token use separately.
+- **L4 – Service-name aliasing across telemetry sources.** Partially addressed by a canonical service-name map at ingestion; cross-suite validation remains.
+- **L5 – Single-suite evaluation (90 RE2-OB cases).** Open. Extend to the remaining 239 tri-modal cases and 359 logs-only cases, and report per suite.
+- **L6 – Artifact provenance.** Partially addressed. Stamp `code_commit`, config hash and prompt hash; regenerate all modes.
+- **L7 – No statistical confidence intervals or significance tests.** Open. Add bootstrap intervals and McNemar/Wilcoxon tests before claiming differences.
 
 The evaluation distinguishes localisation accuracy from category accuracy and makes every reported number traceable to a stored artifact. It does not yet support claims about live-LLM quality, generalisation beyond RE2-OB, or statistical significance.
 

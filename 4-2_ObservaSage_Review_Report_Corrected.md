@@ -58,8 +58,8 @@ The results presented in this thesis have been verified and are found to be sati
 ---
 
 # ABSTRACT
-
-Microservice and CI/CD failures are a major source of service downtime, and their symptoms often surface in a different service from the one that initiated the incident, so accurate localisation of the root-cause service is operationally important. Existing AIOps studies have concentrated mainly on single-signal log anomaly detection, metric thresholding or trace-level latency analysis, and few examine the fusion of all three observability signals while pairing ranked predictions with evidence-grounded explanations and a strict prompt budget. This project aims to develop ObservaSage, an explainable multi-signal root cause analysis research prototype that ranks the service most likely responsible for a failure and reports the evidence supporting that ranking. The methodology uses the tri-modal RCAEval RE2-OB benchmark (90 cases, 15 per fault type); a LogSage-compatible Drain3 log pipeline with three successful baselines, twelve failure keywords and asymmetric three-line-before / seven-line-after context; Prometheus-style metric analysis with z-scores, median absolute deviation, adaptive thresholds and memory-slope TimeToOOM projection; Jaeger-style trace analysis with span DAGs, self-duration, p99 bottlenecks and deepest-leaf localisation; deterministic topological fusion with caller dampening and consensus weighting; an anonymised prompt bounded below 2,500 tokens; Gemini 2.5 Flash structured diagnosis with a deterministic local fallback; and a FastAPI dashboard. At this review stage, all pipeline stages, evaluation and the dashboard have been implemented, and all 56 tests pass. In the recorded 90-case ablation, logs-only achieved 10.00 % Top@1, logs plus metrics 60.00 %, logs plus traces 24.44 %, and full fusion 71.11 % Top@1, 96.67 % Top@3 and 0.8296 MRR, while failure-category accuracy remained 42.22 %. These results came from the deterministic local engine rather than live LLM inference, and category inference is the principal open problem. The work is expected to provide a transparent, reproducible baseline for evidence-grounded multi-signal RCA. It is a research prototype, has not been production-validated and is not a substitute for human site-reliability engineers.
+# UPDATE WITH THIS ABSTRACT
+Microservice and CI/CD failures are a major source of service downtime, and their symptoms often surface in a different service from the one that initiated the incident, so accurate localisation of the root-cause service is operationally important. Existing AIOps studies have concentrated mainly on single-signal log anomaly detection, metric thresholding or trace-level latency analysis, and few examine the fusion of all three observability signals while pairing ranked predictions with evidence-grounded explanations and a strict prompt budget. This project aims to develop ObservaSage, an explainable multi-signal root cause analysis research prototype that ranks the service most likely responsible for a failure and reports the evidence supporting that ranking. The methodology uses the tri-modal RCAEval RE2-OB benchmark (90 cases, 15 per fault type); a LogSage-compatible Drain3 log pipeline with three successful baselines, twelve failure keywords and asymmetric three-line-before / seven-line-after context; Prometheus-style metric analysis with z-scores, median absolute deviation, adaptive thresholds and memory-slope TimeToOOM projection; Jaeger-style trace analysis with span DAGs, self-duration, p99 bottlenecks and deepest-leaf localisation; deterministic topological fusion with caller dampening and consensus weighting; an anonymised prompt bounded below 2,500 tokens; Gemini 3.5 Flash structured diagnosis with a deterministic local fallback; and a FastAPI dashboard. At this review stage, all pipeline stages, evaluation and the dashboard have been implemented, and all 56 tests pass. In the recorded 90-case ablation, logs-only achieved 10.00 % Top@1, logs plus metrics 60.00 %, logs plus traces 24.44 %, and full fusion 71.11 % Top@1, 96.67 % Top@3 and 0.8296 MRR, while failure-category accuracy remained 42.22 %. These results came from the deterministic local engine rather than live LLM inference, and category inference is the principal open problem. The work is expected to provide a transparent, reproducible baseline for evidence-grounded multi-signal RCA. It is a research prototype, has not been production-validated and is not a substitute for human site-reliability engineers.
 
 **Keywords:** AIOps, root cause analysis, microservices, observability, distributed tracing, log parsing, Drain3, telemetry fusion, large language models, RCAEval.
 
@@ -72,6 +72,7 @@ Microservice and CI/CD failures are a major source of service downtime, and thei
 | Section | Title |
 |---|---|
 | | Abstract |
+| | List of Figures |
 | | List of Tables |
 | | List of Abbreviations |
 | **1** | **Introduction** |
@@ -125,20 +126,42 @@ Microservice and CI/CD failures are a major source of service downtime, and thei
 
 ---
 
+# LIST OF FIGURES
+
+| Figure | Caption |
+|---|---|
+| Figure 1.1 | The three pillars of observability and the five edge cases in which logs alone are insufficient. |
+| Figure 2.1 | Positioning of ObservaSage relative to log-based, metric-based, trace-based and LLM-based RCA research. |
+| Figure 3.1 | End-to-end architecture of ObservaSage with its two ingestion paths and five processing stages. |
+| Figure 3.2 | Baseline and incident time slicing at the injection timestamp. |
+| Figure 3.3 | The LogSage-compatible log-evidence funnel. |
+| Figure 3.4 | Span DAG reconstruction, self-duration computation and leaf-culprit localisation. |
+| Figure 3.5 | Fusion, prompt assembly and diagnosis pipeline. |
+| Figure 4.1 | Four-way ablation on 90 RE2-OB cases (Top@1 and Top@3). |
+| Figure 4.2 | Per-fault Top@1 accuracy of the four configurations. |
+
 # LIST OF TABLES
 
 | Table | Caption |
 |---|---|
 | Table 2.1 | Comparative analysis of selected research studies. |
-| Table 3.1 | Fusion weights, propagation factors and consensus multipliers. |
-| Table 3.2 | Failure-category likelihood rules. |
-| Table 4.1 | Overall four-way ablation results on RE2-OB. |
-| Table 4.2 | Per-fault results in full-fusion mode. |
-| Table 4.3 | Error-bucket distribution per configuration. |
-| Table 4.4 | Limitations, evidence and planned mitigation. |
+| Table 2.2 | Positioning of ObservaSage against representative RCA systems. |
+| Table 3.1 | Core data model of a telemetry snapshot. |
+| Table 3.2 | LogSage-compatible log-processing parameters. |
+| Table 3.3 | Metric statistics, thresholds and alert rules. |
+| Table 3.4 | Trace-analysis rules and their purpose. |
+| Table 3.5 | Fusion weights, propagation factors and consensus multipliers. |
+| Table 3.6 | Failure-category likelihood rules. |
+| Table 3.7 | Prompt-budget allocation. |
+| Table 4.1 | Composition of the RCAEval benchmark and the evaluated subset. |
+| Table 4.2 | Overall four-way ablation results on RE2-OB. |
+| Table 4.3 | Per-fault results in full-fusion mode. |
+| Table 4.4 | Error-bucket distribution per configuration. |
+| Table 4.5 | Verification checks and observed outcomes. |
+| Table 4.6 | Limitations, evidence and planned mitigation. |
 
 ---
-
+# UPDATE THIS 
 # LIST OF ABBREVIATIONS
 
 | Abbreviation | Meaning |
@@ -184,6 +207,19 @@ Microservice and CI/CD failures are a major source of service downtime, and thei
 Modern software systems are commonly developed as distributed applications composed of multiple services. A microservice architecture divides application functionality into small services that communicate through network calls and can be deployed and scaled independently. This structure supports modular development and flexible deployment, but it also increases operational complexity. A user request may cross several service boundaries, use shared infrastructure such as databases or caches, and fail because of a component that is not the first component to report an error. Diagnosing incidents therefore requires evidence from multiple layers of the system.
 
 Observability is the ability to infer the internal state of a system from the outputs it produces. In practice, **logs**, **metrics** and **distributed traces** are the three complementary telemetry pillars [1]. Logs provide discrete event messages and error context; metrics describe quantitative behaviour such as CPU utilisation, memory consumption and request latency; traces represent the path of a request through services using spans and parent–child relationships. Usman *et al.* identify these three data types as the most common observability pillars in container-based and edge microservice environments and emphasise the need to collect telemetry across the whole distributed environment [1].
+
+```mermaid
+flowchart LR
+    subgraph P["Three observability pillars"]
+        L["Logs<br/>event messages"]
+        M["Metrics<br/>numeric time series"]
+        T["Traces<br/>span call trees"]
+    end
+    P --> R["Root cause analysis<br/>localise + explain"]
+    R --> E["EC-1 OOM<br/>EC-2 latency<br/>EC-3 cascade<br/>EC-4 silent corruption<br/>EC-5 infrastructure"]
+```
+
+**Figure 1.1 — The three pillars of observability and the five edge cases in which logs alone are insufficient.**
 
 Root cause analysis (RCA) attempts to move beyond detecting that a system is unhealthy and identify the underlying component, event or condition responsible for the failure. Earlier approaches use statistical thresholds, anomaly detection, dependency graphs, causal inference and trace analysis. **MicroRCA**, for example, correlates application performance symptoms with resource utilisation and uses an attributed graph to localise performance issues in microservices [2]. Recent research increasingly combines telemetry sources and machine-learning methods because a single signal may not explain every failure mode [5], [6].
 
@@ -362,11 +398,41 @@ Table 2.1 compares representative studies. The methods, contexts and reported ou
 | [5] Microservice RCA survey (2026) | Survey of anomaly detection and root-cause identification | 117 studies, 2012–2025 | Classifies collection, detection, diagnosis and evaluation | Identifies persistent issues in scalability, explainability and real-time use |
 | [6] Failure-diagnosis survey (2026) | Comprehensive survey and analysis | Microservice failure diagnosis | Reviews service-, instance- and component-level methods | Specific methods must still be validated on a target environment |
 
-Compared with these systems, ObservaSage is the only one in this review that combines all three signals with call-graph propagation, a token-bounded anonymised prompt and a deterministic no-LLM fallback. MicroRCA and MRCA do not provide the prompt/fallback path, while LogSage does not use metrics or traces.
+**Table 2.2 — Positioning of ObservaSage against representative RCA systems.**
+
+| Capability | MicroRCA [2] | MRCA [11] | LogSage [3] | RCAEval [12] | **ObservaSage** |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Log evidence | — | ✓ | ✓ | ✓ (dataset) | ✓ |
+| Metric evidence | ✓ | ✓ | — | ✓ (dataset) | ✓ |
+| Trace evidence | ✓ | ✓ | — | ✓ (dataset) | ✓ |
+| Explicit call-graph propagation | ✓ | ✓ | — | — | ✓ |
+| Token-bounded LLM prompt | — | — | ✓ | — | ✓ |
+| Anonymised incident identifier | — | — | — | — | ✓ |
+| Deterministic no-LLM fallback | — | — | — | — | ✓ |
+| Public multi-modal benchmark | — | — | — | ✓ | ✓ |
+| Four-way ablation | — | — | — | partial | ✓ |
 
 ## 2.10 Synthesis and Positioning of ObservaSage
 
 The reviewed studies indicate that log analysis is effective for identifying unusual event sequences and error messages, but log-only evidence may be inadequate when failures are silent or when the process terminates before writing a useful message. Metric-based methods provide resource and performance context, while trace-based methods reveal request paths and service dependencies. Multi-modal approaches such as MRCA demonstrate the value of combining telemetry sources, and RCAEval provides a foundation for reproducible evaluation [11], [12].
+
+```mermaid
+flowchart TB
+    L["Log-based diagnosis<br/>Drain · DeepLog · LogAnomaly · LogSage"]
+    M["Metric-based diagnosis<br/>z-score · MAD · slope · MicroRCA"]
+    T["Trace-based diagnosis<br/>DAG · self-duration · leaf culprit"]
+    F["Multi-modal fusion<br/>MRCA · RCAEval"]
+    A["LLM-assisted diagnosis<br/>RCAgent · GPT-4 incidents · LogSage"]
+    O["ObservaSage<br/>LogSage-faithful logs + metrics + traces<br/>deterministic fusion + bounded prompt"]
+
+    L --> O
+    M --> O
+    T --> O
+    F --> O
+    A --> O
+```
+
+**Figure 2.1 — Positioning of ObservaSage relative to log-based, metric-based, trace-based, multi-modal and LLM-based RCA research.**
 
 LLM-based approaches can convert evidence into readable diagnostic reports and can support remediation workflows, but their reliability depends on the quality and traceability of the supplied evidence [3], [7]–[10]. ObservaSage's contribution is therefore not simply to apply an LLM to logs. It is to:
 
@@ -404,6 +470,44 @@ The design is governed by six requirements derived from the problem statement.
 
 ObservaSage separates **ingestion** from **analysis**. Two ingestion paths produce the same typed snapshot, so the analysis code is shared and independently testable.
 
+```mermaid
+flowchart TD
+    subgraph A["Path A — Benchmark replay"]
+        A1["RCAEval case folder<br/>logs.parquet · metrics.parquet<br/>traces.parquet · inject_time.txt"]
+        A2["RCAEvalAdapter<br/>column detection · timestamp normalisation<br/>baseline/incident slicing · whole-trace sampling"]
+        A1 --> A2
+    end
+
+    subgraph B["Path B — Live stack"]
+        B1["Docker logs<br/>Prometheus HTTP<br/>Jaeger HTTP"]
+        B2["collect_telemetry.py<br/>Docker SDK · PromQL · Jaeger REST"]
+        B1 --> B2
+    end
+
+    A2 --> S[("TelemetrySnapshot<br/>Pydantic v2<br/>baseline + incident + 5 s buckets")]
+    B2 --> S
+
+    S --> L["LogSageProcessor<br/>Drain3 diff · keywords<br/>m=3 / n=7 · 1,500-token cap"]
+    S --> M["MetricsProcessor<br/>z / robust z · adaptive τ<br/>slope · TimeToOOM"]
+    S --> T["TraceProcessor<br/>DAG · self-duration<br/>timeout inversion · leaf DFS"]
+
+    L --> F["FusionEngine<br/>weighted score · topology<br/>consensus · category · confidence"]
+    M --> F
+    T --> F
+
+    F --> P["Prompt assembler<br/>anonymised ID · BPE budget"]
+    P --> D{"Diagnosis"}
+    D -->|API key present| G["Gemini 2.5 Flash<br/>schema-constrained JSON"]
+    D -->|offline / --no-llm| R["Deterministic local<br/>Telemetry-RAG report"]
+
+    G --> O["RCAReport + artifact + evaluation"]
+    R --> O
+    O --> DB[("PostgreSQL / CSV")]
+    O --> UI["FastAPI + WebSocket dashboard"]
+```
+
+**Figure 3.1 — End-to-end architecture of ObservaSage with its two ingestion paths and five processing stages.**
+
 ### 3.2.1 Path A — deterministic benchmark replay
 
 Path A reads an RCAEval case directory containing `logs.parquet`, `metrics.parquet`, `traces.parquet` and `inject_time.txt`. The adapter detects column names dynamically, normalises timestamps expressed in seconds, milliseconds, microseconds, nanoseconds or ISO-8601, splits the data at the injection time, and samples **whole traces** rather than individual spans. Whole-trace sampling is essential: sampling spans independently breaks parent references and produces orphaned subtrees, which would corrupt depth and self-duration calculations.
@@ -425,9 +529,32 @@ For an injection timestamp `T_inj`, the adapter produces:
 
 The strict inequality on the baseline boundary prevents post-injection leakage into the healthy reference. Both windows are retained in the snapshot so that a metric, log or trace processor can choose its own comparison strategy.
 
+```mermaid
+flowchart LR
+    A["T_inj − 600 s"] --> B["T_inj"]
+    B --> C["T_inj + 300 s"]
+    B -.->|"baseline: healthy reference"| A
+    B -.->|"incident: failure window"| C
+```
+
+**Figure 3.2 — Baseline and incident time slicing at the injection timestamp.**
+
 ### 3.3.2 Snapshot data model
 
-The snapshot contains the run identifier and scenario, the baseline and incident windows, and the five-second bucket summaries. Within those windows it holds log entries (timestamp, service, message, level), metric series (name, optional query, timestamped values), and traces composed of spans (span and parent identifiers, service, operation, duration, status code, tags and span logs). The processors emit typed evidence objects: `LogEvidence` with per-service snippets and novel-template counts; `MetricEvidence` with alerts and OOM/latency flags; and `TraceEvidence` with the culprit service and span, dependency graph, bottleneck count and error-span count. Fusion produces ranked candidates, category likelihoods and a confidence score; the LLM or local fallback produces an `RCAReport`; and the artifact wraps the snapshot metadata, evidence, fusion output, prompt and evaluation record.
+**Table 3.1 — Core data model of a telemetry snapshot.**
+
+| Object | Key fields | Purpose |
+|---|---|---|
+| `TelemetrySnapshot` | `run_id`, `scenario`, `baseline`, `telemetry`, `time_buckets` | One case, both windows, typed |
+| `LogEntry` | `timestamp`, `service`, `message`, `level` | Raw log line |
+| `MetricSeries` | `metric_name`, `query`, `data[{timestamp, value}]` | One time series |
+| `Trace` | `trace_id`, `spans[]` | One request |
+| `TraceSpan` | `span_id`, `parent_span_id`, `service`, `operation`, `duration_ms`, `status_code`, `tags`, `logs` | One operation |
+| `LogEvidence` | `per_service{service: LogSnippet[]}`, `novel_template_count` | Localised log context |
+| `MetricEvidence` | `alerts[]`, `has_oom_alert`, `has_latency_anomaly`, `total_metrics_evaluated` | Localised metric anomalies |
+| `TraceEvidence` | `culprit_service`, `culprit_span`, `dependency_graph`, `latency_bottlenecks`, `error_spans_count` | Localised trace evidence |
+| `RCAReport` | `root_cause_service`, `culprit_services[]`, `failure_category`, `confidence_score`, `evidence_triangulation`, `remediation_steps` | Structured diagnosis |
+| `CaseAnalysisArtifact` | snapshot metadata, evidence, fusion, prompt, report, evaluation | Auditable per-case record |
 
 Time-bucket summaries align all three signals on a five-second grid so that a metric spike, a log burst and a trace slowdown can be visually and programmatically compared.
 
@@ -435,15 +562,39 @@ Time-bucket summaries align all three signals on a five-second grid so that a me
 
 Log retrieval is not full-text search. It is a four-filter funnel that converts raw incident logs into a small set of evidence snippets.
 
+```mermaid
+flowchart TD
+    A["All incident log lines"] --> B["Drain3 template classification"]
+    B --> C{"Novel template OR<br/>LogSage keyword?"}
+    C -->|no| X["Discard"]
+    C -->|yes| D["Expand m = 3 before / n = 7 after"]
+    D --> E["Probe filter + stack-trace extension"]
+    E --> F["Merge overlapping windows"]
+    F --> G["Per-service snippets<br/>≤ 1,500 tokens"]
+    G --> H["LogEvidence"]
+```
+
+**Figure 3.3 — The LogSage-compatible log-evidence funnel.**
+
 ### 3.4.1 Drain3 configuration
 
-Templates are mined with Drain3 [43] using the configuration below. Masking replaces IP addresses, UUIDs, timestamps and numeric runs with placeholders so that request identifiers and latencies do not fragment templates.
+Templates are mined with Drain3 [43] using the configuration in Table 3.2. Masking replaces IP addresses, UUIDs, timestamps and numeric runs with placeholders so that request identifiers and latencies do not fragment templates.
 
-- **Drain3:** `sim_th = 0.4`, `depth = 4`, `max_children = 100`, `max_clusters = 1024`, `extra_delimiters = _ : = , [ ]`.
-- **Masking:** `<IP>`, `<UUID>`, `<TIMESTAMP>`, `<NUM>`.
-- **LogSage windows:** baseline runs `x = 3`, context before `m = 3` lines, context after `n = 7` lines.
-- **Keywords:** the twelve LogSage terms (`fatal`, `fail`, `panic`, `error`, `exit`, `kill`, `no such file`, `err:`, `err!`, `failures:`, `exception`, `cannot`).
-- **Log token cap:** 1,500 tokens per case.
+**Table 3.2 — LogSage-compatible log-processing parameters.**
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `sim_th` | 0.4 | Drain similarity threshold |
+| `depth` | 4 | Parse-tree depth |
+| `max_children` | 100 | Maximum children per node |
+| `max_clusters` | 1024 | Maximum templates retained |
+| `extra_delimiters` | `_ : = , [ ]` | Additional token separators |
+| Masking | `<IP>`, `<UUID>`, `<TIMESTAMP>`, `<NUM>` | Erases variable content |
+| Baseline runs `x` | 3 | Recent successful runs (live mode) |
+| Context before `m` | 3 lines | Preceding context |
+| Context after `n` | 7 lines | Following context (stack traces) |
+| Keyword list | 12 LogSage terms | High-recall error filter |
+| Log token cap | 1,500 tokens | Per-case log evidence budget |
 
 ### 3.4.2 Baseline training and novelty
 
@@ -551,6 +702,20 @@ Severity is assigned as follows:
 
 Alerts are sorted by severity and then by decreasing divergence, and truncated to a maximum of ten. The cap is a prompt-budget decision, not a statistical one.
 
+**Table 3.3 — Metric statistics, thresholds and alert rules.**
+
+| Element | Rule |
+|---|---|
+| Parametric score | `z = (x_peak − μ) / σ` |
+| Robust score | `r = 0.6745 · (x_peak − median) / MAD_eff` |
+| Dispersion guard | Undefined when `σ = MAD = 0`; relative-change fallback |
+| Clamp | All z-like scores bounded |
+| Adaptive threshold | `τ = clamp(3.0 · (1 + 0.25·min(2, CV)), 2.5, 5.0)` |
+| OOM slope | OLS `dM/dt` over incident memory series |
+| TimeToOOM | `(L − x_peak) / slope`, alert below 300 s |
+| Alert cap | 10 per case |
+| Evidence flag | `has_oom_alert`, `has_latency_anomaly` |
+
 ## 3.6 Trace Evidence Extraction and Culprit Localisation
 
 ### 3.6.1 Error extraction
@@ -567,6 +732,22 @@ depth(child) = depth(parent) + 1
 ```
 
 Whole-trace sampling is what makes this invariant usable. On the reference case, the verifier reports **0 orphaned spans out of 7,759** and **500 of 500 traces with exactly one root**.
+
+```mermaid
+flowchart TD
+    F["frontendservice · HTTP GET<br/>duration 500 ms · self 20 ms"]
+    C["checkoutservice · PlaceOrder<br/>duration 480 ms · self 30 ms"]
+    P["paymentservice · Charge<br/>duration 440 ms · self 430 ms"]
+    E["emailservice · Send<br/>duration 10 ms · self 10 ms"]
+
+    F --> C
+    C --> P
+    P --> E
+
+    style P fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+```
+
+**Figure 3.4 — Span DAG reconstruction, exclusive self-duration and leaf-culprit selection. The deepest anomalous span (`paymentservice`) is selected over its caller, which is merely waiting.**
 
 ### 3.6.3 Self-duration
 
@@ -597,6 +778,19 @@ The absolute 50 ms floor prevents trivial spans from being flagged. This rule is
 
 Candidate spans are the union of (i) explicit error spans, (ii) timeout-inversion children, and (iii) latency bottlenecks. Candidates are sorted by depth descending; the deepest becomes the trace's culprit and receives three votes. Across traces, the service with the most votes is the trace culprit. The dependency graph is retained for fusion and prompt rendering.
 
+**Table 3.4 — Trace-analysis rules and their purpose.**
+
+| Rule | Formula / condition | Purpose |
+|---|---|---|
+| Error detection | `error=true`, OTel ERROR, HTTP ≥ 500, gRPC 2/4/14 | Identify failing spans |
+| DAG construction | Parent from `CHILD_OF` / `FOLLOWS_FROM` | Preserve call topology |
+| Depth | DFS from roots | Measure causal depth |
+| Self-duration | `duration − Σ child durations` | Separate own time from waiting |
+| Timeout inversion | Child ≥ 60 % of parent, or self ≥ 50 % | Find the child behind a timeout |
+| p99 bottleneck | `self > max(50 ms, 2 · p99_baseline)` | Detect latency without error codes |
+| Leaf culprit | Deepest candidate, majority vote across traces | Localise the originating service |
+| Dependency graph | Distinct-service parent→child edges | Feed fusion and prompt |
+
 ### 3.6.7 A known hazard: service-name aliasing
 
 Trace, metric and log sources do not always agree on service names. On the reference case, traces report `frontendservice` while metrics and logs report `frontend`, and metrics also expose a `frontend-external` pseudo-service. Fusion compares service strings exactly. An alias therefore prevents the consensus multiplier from firing, prevents caller–callee propagation from connecting the two names, and prevents the ground-truth badge from matching in the dashboard.
@@ -609,7 +803,7 @@ This is a concrete correctness hazard. The planned mitigation is a canonical ser
 
 Fusion is deterministic and configurable through `config/fusion.yaml`. Each modality contributes a score per service.
 
-**Table 3.1 — Fusion weights, propagation factors and consensus multipliers.**
+**Table 3.5 — Fusion weights, propagation factors and consensus multipliers.**
 
 | Component | Value | Meaning |
 |---|---|---|
@@ -647,7 +841,7 @@ After propagation, a service flagged by exactly two modalities is multiplied by 
 
 Each category starts from a prior and accumulates additive evidence. The category with the largest likelihood wins; if the maximum is at most 0.2, the result is `UNKNOWN`.
 
-**Table 3.2 — Failure-category likelihood rules.**
+**Table 3.6 — Failure-category likelihood rules.**
 
 | Condition | Category | Increment |
 |---|---|---|
@@ -710,6 +904,18 @@ The stored artifact predates the current fusion/confidence revision. Re-running 
 
 ## 3.8 Token-Budgeted, Anonymised Prompt Assembly
 
+```mermaid
+flowchart LR
+    F["Fusion output<br/>ranked services · votes<br/>category · confidence"] --> P["Prompt assembler<br/>anonymise run_id<br/>order: traces → metrics → logs"]
+    P --> B{"BPE budget<br/>≤ 2,400 + 300 system"}
+    B --> G["Gemini 2.5 Flash<br/>schema-constrained JSON"]
+    B --> R["Local Telemetry-RAG<br/>deterministic report"]
+    G --> O["RCAReport + artifact"]
+    R --> O
+```
+
+**Figure 3.5 — Fusion, prompt assembly and diagnosis pipeline.**
+
 ### 3.8.1 Budget equation
 
 The prompt assembler uses `tiktoken` with the `cl100k_base` encoding and a local cache for offline use. The configured total is 2,400 tokens, with a 300-token reserve for the system instruction:
@@ -723,6 +929,15 @@ B_elastic  = max(300, 2,100 − 120) = 1,980
 ```
 
 Allocation is elastic: traces may use up to 45 % of the elastic pool, metrics up to 35 %, and logs absorb the remainder.
+
+**Table 3.7 — Prompt-budget allocation.**
+
+| Section | Cap | Floor | Rollover |
+|---|---:|---:|---|
+| Traces | `min(needed, 0.45 · 1,980) = 891` | 250 | Unused rolls to logs |
+| Metrics | `min(needed, 0.35 · 1,980) = 693` | 200 | Unused rolls to logs |
+| Logs | Remaining elastic pool | 200 | Absorbs unused budget |
+| Total evidence | ≤ 1,980 | — | Plus 120 fixed + 300 system < 2,500 |
 
 In `logs-only` mode, the log section receives the entire elastic pool. In `logs-metrics` and `logs-traces`, the absent section's allocation rolls into logs.
 
@@ -849,7 +1064,21 @@ Langfuse instrumentation is optional. When configured, it wraps the log, metric,
 
 ## 4.2 Benchmark Dataset and Fault Taxonomy
 
-RCAEval contains 735 registered failure cases across nine suites: RE1-OB, RE1-SS, RE1-TT, RE2-OB, RE2-SS, RE2-TT, RE3-OB, RE3-SS and RE3-TT. Of these, 239 cases have complete tri-modal telemetry (logs, metrics and traces) and are usable by the full pipeline. The present evaluation uses the RE2-OB (Online Boutique) suite: 90 cases, 15 per fault type, covering CPU stress, memory pressure, network delay, packet loss, disk I/O and socket faults. The baseline window is 600 s before injection, the incident window is 300 s after injection, and traces are sampled as whole traces so that parent–child chains are preserved.
+RCAEval contains **735 registered failure cases** across nine suites: RE1-OB, RE1-SS, RE1-TT, RE2-OB, RE2-SS, RE2-TT, RE3-OB, RE3-SS and RE3-TT. Of these, **239 cases have complete tri-modal telemetry** (logs, metrics and traces) and are usable by the full pipeline. The present evaluation uses the **RE2-OB (Online Boutique)** suite: **90 cases, 15 per fault type**, covering CPU stress, memory pressure, network delay, packet loss, disk I/O and socket faults.
+
+**Table 4.1 — Composition of the RCAEval benchmark and the evaluated subset.**
+
+| Item | Value |
+|---|---|
+| Registered cases in `cases.parquet` | 735 |
+| Complete tri-modal cases | 239 |
+| Evaluated suite | RE2-OB |
+| Evaluated cases | 90 |
+| Fault types | 6 (CPU, DELAY, DISK, LOSS, MEM, SOCKET) |
+| Cases per fault type | 15 |
+| Baseline window | 600 s before injection |
+| Incident window | 300 s after injection |
+| Trace sampling | Whole traces, parent–child chains preserved |
 
 ## 4.3 Experimental Protocol
 
@@ -857,7 +1086,7 @@ Each case is converted to a `TelemetrySnapshot` once and analysed in four modes.
 
 ## 4.4 Overall Ablation Results
 
-**Table 4.1 — Overall four-way ablation results on RE2-OB (90 cases).**
+**Table 4.2 — Overall four-way ablation results on RE2-OB (90 cases).**
 
 | Mode | Signals | Cases | Top@1 | Top@3 | MRR | Category accuracy |
 |---|---|:---:|:---:|:---:|:---:|:---:|
@@ -866,11 +1095,22 @@ Each case is converted to a `TelemetrySnapshot` once and analysed in four modes.
 | `logs-traces` | Logs + traces | 90 | 24.44 % | 30.00 % | 0.2722 | 26.67 % |
 | **`fusion`** | **Logs + metrics + traces** | **90** | **71.11 %** | **96.67 %** | **0.8296** | **42.22 %** |
 
+```mermaid
+xychart-beta
+    title "Top@1 and Top@3 by configuration (RE2-OB, n = 90)"
+    x-axis ["logs-only", "logs-metrics", "logs-traces", "fusion"]
+    y-axis "Accuracy (%)" 0 --> 100
+    bar [10.00, 60.00, 24.44, 71.11]
+    line [10.00, 93.33, 30.00, 96.67]
+```
+
+**Figure 4.1 — Four-way ablation on 90 RE2-OB cases. Bars: Top@1; line: Top@3.**
+
 The ranking is clear: fusion gives the best Top@1, Top@3 and MRR. Metrics provide the largest single addition, traces provide less on their own, and the combination is better than either two-signal configuration. The gain from `logs-metrics` (60.00 %) to `fusion` (71.11 %) is 11.11 percentage points in Top@1 and 3.34 points in Top@3, which is consistent with the hypothesis that traces resolve a subset of cases in which resource metrics alone point at the wrong service.
 
 ## 4.5 Per-Fault Analysis and Interpretation
 
-**Table 4.2 — Per-fault results in full-fusion mode (15 cases per fault).**
+**Table 4.3 — Per-fault results in full-fusion mode (15 cases per fault).**
 
 | Fault type | Top@1 | Top@3 | MRR | Category accuracy |
 |---|---:|---:|---:|---:|
@@ -881,6 +1121,16 @@ The ranking is clear: fusion gives the best Top@1, Top@3 and MRR. Metrics provid
 | MEM | 60.00 % | 93.33 % | 0.756 | 6.67 % |
 | SOCKET | 86.67 % | 100.00 % | 0.933 | 0.00 % |
 | **Overall** | **71.11 %** | **96.67 %** | **0.830** | **42.22 %** |
+
+```mermaid
+xychart-beta
+    title "Fusion Top@1 by fault type (n = 15 each)"
+    x-axis ["CPU", "DELAY", "DISK", "LOSS", "MEM", "SOCKET"]
+    y-axis "Top@1 (%)" 0 --> 100
+    bar [80.00, 73.33, 80.00, 46.67, 60.00, 86.67]
+```
+
+**Figure 4.2 — Per-fault Top@1 accuracy in fusion mode.**
 
 **Logs-only (10.00 %).** Logs are nearly useless for this fault mix. CPU and socket faults are not localised at all from logs, and delay and memory faults are localised in fewer than 7 % of cases. This is not a defect of the implementation; it is the phenomenon the project set out to address. The one exception is disk faults (20.00 %), where error lines sometimes name the affected component.
 
@@ -896,7 +1146,7 @@ The ranking is clear: fusion gives the best Top@1, Top@3 and MRR. Metrics provid
 
 ## 4.6 Error-Bucket Analysis
 
-**Table 4.3 — Error-bucket distribution per configuration.**
+**Table 4.4 — Error-bucket distribution per configuration.**
 
 | Mode | Hit | Category miss | Ranking miss | Localisation miss | Localisation + category miss |
 |---|---:|---:|---:|---:|---:|
@@ -909,17 +1159,19 @@ The bucket distribution explains the headline numbers. Fusion has the fewest tot
 
 ## 4.7 Verification and Validation
 
-The checks and their outcomes are as follows.
+**Table 4.5 — Verification checks and observed outcomes.**
 
-- **Unit and integration tests:** `pytest tests/ -q` → 56 passed.
-- **Baseline strictly before injection:** adapter audit → pass.
-- **Trace DAG integrity:** 0 / 7,759 orphan spans and 500 / 500 single-root traces on the reference case.
-- **Incident traces present:** 500 traces / 7,759 spans.
-- **Prompt anonymisation:** opaque `INC-97BF1C72`; the case ID is absent in the current code.
-- **Token accounting:** current 1,334 = 1,334; stored artifact 1,321 = 1,321; both below 2,400.
-- **Z-score reproducibility:** recomputed from the stored baseline statistics → reproducible.
-- **Confidence range:** current code enforces `[0.50, 0.95]`; stored CSVs contain 0.75–0.98.
-- **Determinism:** re-running the same case in local mode gives an identical ranking and score for a fixed snapshot.
+| Check | Method | Observed outcome |
+|---|---|---|
+| Unit and integration tests | `pytest tests/ -q` | 56 passed |
+| Baseline strictly before injection | Adapter audit | Pass |
+| Trace DAG integrity | Orphan count and root count on the reference case | 0 / 7,759 orphan spans; 500 / 500 single-root traces |
+| Incident traces present | Reference case | 500 traces / 7,759 spans |
+| Prompt anonymisation | Search prompt for case ID | Opaque `INC-97BF1C72`; case ID absent in current code |
+| Token accounting | Recount rendered prompt with `tiktoken` | Current: 1,334 = 1,334; stored artifact: 1,321 = 1,321; both below 2,400 |
+| Z-score reproducibility | Recompute from stored baseline statistics | Reproducible |
+| Confidence range | Code audit and stored CSV audit | Current code enforces `[0.50, 0.95]`; stored CSVs contain 0.75–0.98 |
+| Determinism | Re-run same case in local mode | Identical ranking and score for a fixed snapshot |
 
 Two validation results deserve emphasis. First, the DAG integrity check shows that whole-trace sampling works: no parent reference is broken, and every sampled trace has a single root. Second, the token check shows that the BPE accounting is exact rather than estimated. Both properties are necessary for the evaluation to mean what it claims.
 
@@ -962,7 +1214,7 @@ The results do **not** license the following claims:
 
 ## 4.9 Limitations and Threats to Validity
 
-**Table 4.4 — Limitations, evidence and planned mitigation.**
+**Table 4.6 — Limitations, evidence and planned mitigation.**
 
 | ID | Limitation | Evidence | Mitigation |
 |---|---|---|---|
@@ -985,7 +1237,7 @@ The results do **not** license the following claims:
 
 ## 4.10 Relation to Prior Work
 
-Direct numerical comparison with MicroRCA, MRCA or LogSage is not meaningful because the datasets, fault mixes, label granularity and evaluation protocols differ. MicroRCA reports precision and mean average precision on its own benchmark [2]; MRCA reports metric-level localisation on two benchmarks [11]; LogSage reports CI/CD diagnosis and remediation in an industrial setting [3]. ObservaSage reports service-level Top@k and MRR on RCAEval. The appropriate comparison is therefore qualitative, as in Table 2.1, plus a like-for-like comparison against its own single-signal ablations.
+Direct numerical comparison with MicroRCA, MRCA or LogSage is not meaningful because the datasets, fault mixes, label granularity and evaluation protocols differ. MicroRCA reports precision and mean average precision on its own benchmark [2]; MRCA reports metric-level localisation on two benchmarks [11]; LogSage reports CI/CD diagnosis and remediation in an industrial setting [3]. ObservaSage reports service-level Top@k and MRR on RCAEval. The appropriate comparison is therefore qualitative, as in Table 2.2, plus a like-for-like comparison against its own single-signal ablations.
 
 The ablation is the strongest evidence the project can offer at this stage: on the same 90 cases, with the same ingestion and evaluation code, adding metrics and traces to logs raises Top@1 from 10.00 % to 71.11 % and Top@3 from 10.00 % to 96.67 %. That is an internally valid statement about this implementation and this benchmark, and it is exactly the statement the research question requires.
 

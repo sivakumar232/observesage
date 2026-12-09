@@ -41,3 +41,6 @@ Thumbs.db
 .vscode/
 *.swp
 *.swo
+
+# Report documents (kept local, not part of the source tree)
+4-2 project modify2.docx
